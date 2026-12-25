@@ -5,47 +5,57 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kassenbuch</title>
 <style>
-:root{--bg:#f5f6f4;--card:#fff;--ink:#1d2521;--mut:#66716b;--line:#dce1dd;--acc:#17664a;--on:#fff;--in:#14724a;--out:#b0362b;--warn:#fff1cc}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141816;--card:#1d2320;--ink:#e6ebe8;--mut:#98a39d;--line:#323a36;--acc:#5cc29a;--on:#0d1a14;--in:#6fd09e;--out:#ff8a7d;--warn:#453a17}}
-:root[data-theme=dark]{--bg:#141816;--card:#1d2320;--ink:#e6ebe8;--mut:#98a39d;--line:#323a36;--acc:#5cc29a;--on:#0d1a14;--in:#6fd09e;--out:#ff8a7d;--warn:#453a17}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
-main{max-width:1500px;margin:auto;padding:16px}h1{font-size:1.5rem;margin:4px 0}h2{font-size:1.1rem;margin:0 0 10px}
-button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 11px;max-width:100%}
-button{cursor:pointer}button.p{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
-button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);font-weight:600}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.mut{color:var(--mut);font-size:.88rem}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
-label{display:flex;flex-direction:column;gap:3px;font-size:.82rem;color:var(--mut)}label>*{color:var(--ink);font-size:15px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}.stat b{display:block;font-size:1.2rem;font-variant-numeric:tabular-nums}
-.in{color:var(--in)}.out{color:var(--out)}.warn{background:var(--warn);border-radius:8px;padding:9px 12px;margin:8px 0}
-.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9rem}
-th,td{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}th{color:var(--mut);font-weight:600}
-td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-td input{width:100%;min-width:90px;padding:3px 6px;border-color:transparent;background:transparent}td input:focus,td input:hover{border-color:var(--line)}
-dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(760px,94vw)}dialog::backdrop{background:#0008}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
-@media(max-width:720px){
- .book thead{display:none}.book tr{display:grid;grid-template-columns:1fr 1fr;border-bottom:2px solid var(--line);padding:6px 0}
- .book td{border:0;padding:2px 4px;text-align:left!important}.book td:empty{display:none}
- .book td[data-l]::before{content:attr(data-l) ": ";color:var(--mut);font-size:.78rem}
- .book td.wide{grid-column:1/-1}}
-.book td.wide{min-width:220px;overflow-wrap:anywhere}.book td[data-k] input{min-width:64px}.book td[data-l] input{min-width:90px}@media(min-width:721px){.book td.noprint{white-space:nowrap}}.info dt{color:var(--mut);font-size:.78rem}.info dd{margin:0 0 6px;overflow-wrap:anywhere}
-@media print{header,.noprint,.row,dialog{display:none!important}body{background:#fff}}
+:root{--bg:#f4f5f3;--card:#fff;--ink:#1b221f;--mut:#626d67;--line:#e0e4e1;--acc:#17664a;--on:#fff;--in:#14724a;--out:#b0362b;--warn:#fff1cc;--c-in:#2a78d6;--c-out:#e34948}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131715;--card:#1d2320;--ink:#e6ebe8;--mut:#9aa59f;--line:#313935;--acc:#5cc29a;--on:#0d1a14;--in:#6fd09e;--out:#ff8a7d;--warn:#453a17;--c-in:#3987e5;--c-out:#e66767}}
+:root[data-theme=dark]{--bg:#131715;--card:#1d2320;--ink:#e6ebe8;--mut:#9aa59f;--line:#313935;--acc:#5cc29a;--on:#0d1a14;--in:#6fd09e;--out:#ff8a7d;--warn:#453a17;--c-in:#3987e5;--c-out:#e66767}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:10px}h1{font-size:1.15rem;margin:0}h2{font-size:.95rem;margin:0 0 8px}
+button,input,select,.btn{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px 10px;max-width:100%}
+button,.btn,summary{cursor:pointer}button.p,.btn.p{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.mut{color:var(--mut);font-size:.82rem}
+header{display:flex;justify-content:space-between;align-items:center}
+.menu{position:relative}.menu>summary{list-style:none}.menu>div{position:absolute;right:0;top:110%;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:6px;display:grid;gap:4px;min-width:200px;box-shadow:0 6px 20px #0003}
+nav{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin:8px 0}
+nav button{border:0;background:none;border-radius:0;border-bottom:2px solid transparent;white-space:nowrap;color:var(--mut)}nav button.on{color:var(--ink);border-color:var(--acc);font-weight:600}
+.seg button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+label{display:flex;flex-direction:column;gap:2px;font-size:.78rem;color:var(--mut)}label>input,label>select{color:var(--ink);font-size:14px}
+label.ck{flex-direction:row;align-items:flex-start;gap:6px;font-size:.85rem;color:var(--ink);margin:6px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.accs{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:8px 0}
+.accs button{text-align:left;padding:10px;border-radius:10px}.accs b{display:block;font-size:1.25rem}.accs svg{display:block;width:100%;height:28px}
+.hero b{font-size:1.6rem;display:block;line-height:1.2}
+.stats{display:flex;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0}
+.stats div{flex:1 1 50%;padding:6px 12px;color:var(--mut);font-size:.78rem}@media(min-width:600px){.stats div{flex-basis:0}}.stats b{display:block;color:var(--ink);font-size:1rem}
+.in,.stats b.in{color:var(--in)}.out,.stats b.out{color:var(--out)}.warn{background:var(--warn);border-radius:8px;padding:7px 10px;margin:8px 0}
+.month{display:flex;justify-content:space-between;margin:12px 2px 4px;font-size:.8rem;color:var(--mut);font-weight:600}
+.list{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.tx+.tx{border-top:1px solid var(--line)}
+.tx>summary{list-style:none;display:grid;grid-template-columns:3.2em 1fr auto;gap:8px;padding:6px 10px;align-items:center}.tx>summary::-webkit-details-marker{display:none}
+.tx[open]>summary{background:var(--bg)}
+.tx .t{min-width:0}.tx .t>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tx .a{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.tx .a>*{display:block}
+.body{padding:10px;border-top:1px solid var(--line)}
+.info{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:2px 10px;margin:0 0 10px;font-size:.82rem}.info dt{color:var(--mut)}.info dd{margin:0;overflow-wrap:anywhere}
+.legend{display:flex;gap:12px;font-size:.8rem;color:var(--mut);margin-bottom:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+.cols{display:flex;gap:6px;overflow-x:auto;align-items:flex-end}.col{flex:1 0 34px;max-width:70px;text-align:center;font-size:.72rem;color:var(--mut)}
+.pair{display:flex;gap:2px;height:130px;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}.pair span{width:14px;border-radius:4px 4px 0 0}
+.hbar{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:4px 0;list-style:none}.hbar i{grid-column:1/-1;display:block;height:8px;border-radius:0 4px 4px 0;min-width:2px}
+.sub{padding-left:14px}.chart{position:relative}.chart svg{display:block;width:100%;overflow:visible}
+.tip{position:fixed;pointer-events:none;z-index:9;background:var(--ink);color:var(--card);padding:4px 8px;border-radius:6px;font-size:.78rem;white-space:pre}
+table{width:100%;border-collapse:collapse;font-size:.82rem}th,td{border-bottom:1px solid var(--line);padding:4px;text-align:left}.n{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(720px,94vw)}dialog::backdrop{background:#0008}
 </style>
 </head>
 <body>
 <main>
-<header>
-<h1>Kassenbuch</h1>
-<div class="mut">Bankkonten per CSV, Handkasse von Hand. Deine Daten bleiben in diesem Browser.</div>
-<div class="row">
-<button id="bAcc">+ Konto</button><button id="bPlan">Kontenplan laden</button><input type="file" id="fPlan" accept=".csv,.txt" hidden><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
-<input type="file" id="fRestore" accept=".json" hidden>
-</div>
-</header>
+<header><h1>Kassenbuch</h1>
+<details class="menu"><summary class="btn" aria-label="Menü">☰ Menü</summary><div>
+<button id="bAcc">+ Konto</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
+</div></details>
+<input type="file" id="fPlan" accept=".csv,.txt" hidden><input type="file" id="fRestore" accept=".json" hidden></header>
 <div id="msg" role="status"></div>
-<nav class="row" id="tabs"></nav>
+<nav id="tabs"></nav>
 <div id="view"></div>
 </main>
 <dialog id="dlg"></dialog>
@@ -60,8 +70,9 @@ const eur=c=>(c/100).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
 const dec=c=>(c/100).toFixed(2).replace(".",",");
 const dDE=iso=>iso.split("-").reverse().join(".");
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const opened=new Set();
 const fresh=()=>({v:1,accounts:[{id:"kasse",name:"Handkasse",type:"cash",open:0}],tx:[],maps:{}});
-let db=fresh(),cur="kasse",fYear="",fMonth="",q="",storeOK=true,downloads=null;
+let db=fresh(),cur="home",view="list",rowsNow=new Map(),fYear="",fMonth="",q="",storeOK=true,downloads=null;
 try{const s=localStorage.getItem(KEY);if(s)db=JSON.parse(s)}catch(e){storeOK=false}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){storeOK=false;say("Speichern im Browser nicht möglich. Bitte eine Sicherung speichern.")}}
 function say(t){$("msg").innerHTML=t?`<div class="warn">${esc(t)}</div>`:""}
@@ -158,17 +169,29 @@ function extract(rows,hi,m,flip){
  out.sort((a,b)=>a.date.localeCompare(b.date));
  return{out,bad};
 }
-/* Doppelte: gleiche Zeilen werden gezählt, damit zwei echte gleiche Zahlungen erhalten bleiben */
-function addUnique(accId,list){
- const k=t=>t.date+"|"+t.amount+"|"+(t.raw??t.text),have={};
- db.tx.filter(t=>t.acc===accId&&t.src==="csv").forEach(t=>(have[k(t)]??=[]).push(t));
- let n=0,dup=0;const stamp=Date.now()*1000;
+/* Zuordnung zu vorhandenen Buchungen: erst gleicher Text, dann gleicher Saldo. Jede Buchung zählt nur einmal. */
+function matchRows(accId,list){
+ const old=db.tx.filter(t=>t.acc===accId&&t.src==="csv"),used=new Set(),res=list.map(()=>null);
+ const pass=key=>{const m=new Map();for(const t of old)if(!used.has(t)){const k=key(t);if(k!==null)(m.get(k)??m.set(k,[]).get(k)).push(t)}
+  list.forEach((t,i)=>{if(res[i])return;const k=key(t),o=k===null?null:m.get(k)?.shift();if(o){res[i]=o;used.add(o)}})};
+ pass(t=>t.date+"|"+t.amount+"|"+(t.raw??t.text));
+ pass(t=>t.saldo==null?null:t.date+"|"+t.amount+"|"+t.saldo);
+ return res;
+}
+/* mode: add = nur ergänzen, bank = Bankdaten ersetzen, all = zusätzlich eigene Eingaben zurücksetzen */
+function importRows(accId,list,mode){
+ const found=matchRows(accId,list),stamp=Date.now()*1000;let n=0,dup=0,changed=0;
  list.forEach((t,i)=>{
-  const data={party:t.party,purpose:t.purpose,kind:t.kind,valuta:t.valuta,iban:t.iban,saldo:t.saldo,extra:t.extra,seq:stamp+i};
-  const old=have[k(t)]?.shift();
-  if(old){if(!old.extra)Object.assign(old,data);dup++;return}
-  db.tx.push({id:uid(),acc:accId,date:t.date,amount:t.amount,text:t.text,raw:t.text,cat:"",sub:"",beleg:"",src:"csv",...data});n++});
- return{n,dup};
+  const data={party:t.party,purpose:t.purpose,kind:t.kind,valuta:t.valuta,iban:t.iban,saldo:t.saldo,extra:t.extra};
+  const o=found[i];
+  if(!o){db.tx.push({id:uid(),acc:accId,date:t.date,amount:t.amount,text:t.text,raw:t.text,cat:"",sub:"",beleg:"",src:"csv",seq:stamp+i,...data});n++;return}
+  dup++;const before=JSON.stringify(o);
+  if(mode==="add"){for(const[k,v]of Object.entries(data))if(k!=="extra"&&(o[k]==null||o[k]===""))o[k]=v;o.extra={...t.extra,...o.extra}}
+  else{Object.assign(o,data,{text:t.text,raw:t.text});
+   if(mode==="all"){o.cat=o.link?"Umbuchung":"";o.sub=o.beleg="";delete o.note;delete o.soll;delete o.haben}}
+  o.seq??=stamp+i;
+  if(JSON.stringify(o)!==before)changed++});
+ return{n,dup,changed};
 }
 /* Anfangsbestand = der Stand "vor einer Buchung", der nach keiner anderen Buchung vorkommt */
 function openingFrom(out){
@@ -201,7 +224,7 @@ function accountDialog(a){
   a.name=$("an").value.trim()||"Konto";a.open=o;const k=$("ak").value.trim();if(k)a.skr=k;else delete a.skr;save();dlg.close();render()};
  if($("ad"))$("ad").onclick=e=>{
   if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent="Wirklich löschen? Inkl. aller Buchungen";return}
-  db.accounts=db.accounts.filter(x=>x.id!==a.id);db.tx=db.tx.filter(t=>t.acc!==a.id);delete db.maps[a.id];cur="kasse";save();dlg.close();render()};
+  db.accounts=db.accounts.filter(x=>x.id!==a.id);db.tx=db.tx.filter(t=>t.acc!==a.id);delete db.maps[a.id];cur="home";save();dlg.close();render()};
 }
 function importDialog(a,text){
  let sep=sepOf(text),rows=parseCSV(text,sep),hi=headerRow(rows);
@@ -212,24 +235,33 @@ function importDialog(a,text){
  function draw(){
   const head=rows[hi],{out,bad}=extract(rows,hi,map,flip);
   const op=openingFrom(out),have=db.tx.filter(t=>t.acc===a.id).map(t=>t.date).sort()[0],useOp=op!==null&&(!have||out[0].date<=have);
-  open(`<h2>CSV-Import: ${esc(a.name)}</h2><p class="mut">Bitte Zuordnung und Vorschau prüfen, besonders die Vorzeichen.</p><div class="grid">
+  const found=matchRows(a.id,out),nOld=found.filter(Boolean).length;
+  const fileIban=(out[0]?.extra["IBAN Auftragskonto"]||"").replace(/\s/g,""),wrong=fileIban&&a.iban&&fileIban!==a.iban;
+  open(`<h2>CSV-Import: ${esc(a.name)}</h2><p class="mut">Bitte Vorschau prüfen.</p><details><summary>Spaltenzuordnung</summary><div class="grid">
   <label>Kopfzeile<select id="ih">${rows.slice(0,30).map((r,i)=>`<option value="${i}" ${i===hi?"selected":""}>${i+1}: ${esc(r.join(" | ").slice(0,50))}</option>`).join("")}</select></label>
   ${FIELDS.map(([k,l])=>`<label>${l}<select data-f="${k}"><option value="-1">–</option>${head.map((h,i)=>`<option value="${i}" ${map[k]===i?"selected":""}>${esc(h||"Spalte "+(i+1))}</option>`).join("")}</select></label>`).join("")}</div>
-  <p><label style="flex-direction:row;align-items:center"><input type="checkbox" id="iflip" ${flip?"checked":""}> Vorzeichen umkehren</label></p>
+  <label class="ck"><input type="checkbox" id="iflip" ${flip?"checked":""}> Vorzeichen umkehren</label></details>
   <p><b>${out.length}</b> Buchungen erkannt${bad?`, ${bad} Zeilen ohne Datum/Betrag übersprungen`:""}.</p>
-  ${useOp?`<p><label style="flex-direction:row;align-items:center"><input type="checkbox" id="iop" checked> Anfangsbestand übernehmen: ${eur(op)} (vor dem ${dDE(out[0].date)})</label></p>`:""}
+  ${useOp?`<label class="ck"><input type="checkbox" id="iop" checked> Anfangsbestand übernehmen: ${eur(op)} (vor dem ${dDE(out[0].date)})</label>`:""}
   <div class="scroll"><table><tr><th>Datum</th><th>Text</th><th class="n">Betrag</th></tr>${out.slice(0,6).map(t=>`<tr><td>${dDE(t.date)}</td><td>${esc(t.text.slice(0,80))}</td><td class="n ${t.amount<0?"out":"in"}">${eur(t.amount)}</td></tr>`).join("")}</table></div>
-  <div class="row"><button class="p" id="igo" ${out.length?"":"disabled"}>Importieren</button><button data-close>Abbrechen</button></div>`);
+  ${nOld?`<div class="warn"><b>${nOld} Buchungen sind schon vorhanden, ${out.length-nOld} sind neu.</b> Was soll mit den vorhandenen passieren?
+   <label class="ck"><input type="radio" name="mode" value="add" checked> Nur ergänzen: neue Buchungen und fehlende Angaben</label>
+   <label class="ck"><input type="radio" name="mode" value="bank"> Bankdaten überschreiben, meine Kategorien, Konten und Belege behalten</label>
+   <label class="ck"><input type="radio" name="mode" value="all"> Alles überschreiben, auch meine Kategorien, Konten, Belege und Notizen</label></div>`:""}
+  ${wrong?`<div class="warn">⚠ Die Datei gehört zu ${esc(fileIban)}, dieses Konto hat ${esc(a.iban)}.<label class="ck"><input type="checkbox" id="iwrong"> Trotzdem importieren</label></div>`:""}
+  <div class="row"><button class="p" id="igo" ${out.length&&!wrong?"":"disabled"}>Importieren</button><button data-close>Abbrechen</button></div>`);
   $("ih").onchange=e=>{hi=+e.target.value;map=guess(rows[hi]);draw()};
   dlg.querySelectorAll("[data-f]").forEach(s=>s.onchange=()=>{map[s.dataset.f]=+s.value;draw()});
   $("iflip").onchange=e=>{flip=e.target.checked;draw()};
+  if($("iwrong"))$("iwrong").onchange=e=>{$("igo").disabled=!e.target.checked};
   $("igo").onclick=()=>{
-   const takeOp=$("iop")?.checked,r=addUnique(a.id,out);db.maps[a.id]={sig:sig(),map,flip};
+   const mode=dlg.querySelector("[name=mode]:checked")?.value||"add";
+   const takeOp=$("iop")?.checked,r=importRows(a.id,out,mode);db.maps[a.id]={sig:sig(),map,flip};
    if(takeOp)a.open=op;
    const col=n=>out[0].extra[n];
    a.iban=(col("IBAN Auftragskonto")||a.iban||"").replace(/\s/g,"");a.bic=col("BIC Auftragskonto")||a.bic;a.bank=col("Bankname Auftragskonto")||a.bank;
    markTransfers();fYear=fMonth=q="";save();dlg.close();render();
-   let msg=`${r.n} Buchungen importiert, ${r.dup} bereits vorhandene übersprungen.`;
+   let msg=`${r.n} neue Buchungen, ${r.dup} schon vorhanden${r.changed?`, davon ${r.changed} ${mode==="add"?"ergänzt":"überschrieben"}`:", unverändert"}.`;
    const end=out.at(-1);
    if(end.saldo!==null){
     const day=out.filter(t=>t.date===end.date),target=end.saldo;
@@ -242,106 +274,34 @@ function importDialog(a,text){
 }
 
 /* ---------- Kassenbuch ---------- */
+const isAll=()=>cur==="all"||cur==="home";
 function ledger(){
- const all=cur==="all";
- const open0=all?db.accounts.reduce((s,a)=>s+a.open,0):acc(cur).open;
- // Stabil nach Datum; bei CSV "neueste zuerst" wird die Tagesreihenfolge umgedreht. Einnahmen eines Tages zuerst.
- const list=db.tx.filter(t=>all||t.acc===cur).sort((a,b)=>a.date.localeCompare(b.date)||(a.seq||0)-(b.seq||0));
+ const open0=isAll()?db.accounts.reduce((s,a)=>s+a.open,0):acc(cur).open;
+ const list=db.tx.filter(t=>isAll()||t.acc===cur).sort(byTime);
  let bal=open0,year="",nr=0;
  return{open0,rows:list.map(t=>{const y=t.date.slice(0,4);if(y!==year){year=y;nr=0}bal+=t.amount;return{...t,nr:++nr,bal}})};
 }
+const byTime=(a,b)=>a.date.localeCompare(b.date)||(a.seq||0)-(b.seq||0);
 function filtered(){
  const L=ledger(),pre=fYear+(fYear&&fMonth?"-"+fMonth:"");
  const period=L.rows.filter(t=>t.date.startsWith(pre));
- const first=L.rows.findIndex(t=>t.date>=pre);
- const start=!pre?L.open0:first>0?L.rows[first-1].bal:first===0?L.open0:(L.rows.at(-1)?.bal??L.open0);
- // Umbuchungen zählen in der Gesamtsicht nicht als Einnahme/Ausgabe
- const real=period.filter(t=>!(cur==="all"&&t.cat==="Umbuchung"));
+ const before=L.rows.filter(t=>pre&&t.date<pre);
+ const start=before.length?before.at(-1).bal:L.open0;
+ // Umbuchungen zählen über alle Konten nicht als Einnahme/Ausgabe
+ const real=period.filter(t=>!(isAll()&&t.cat==="Umbuchung"));
  const inc=real.reduce((s,t)=>s+Math.max(t.amount,0),0),out=real.reduce((s,t)=>s+Math.min(t.amount,0),0);
  const end=start+period.reduce((s,t)=>s+t.amount,0);
  const n=q.toLowerCase();
- return{start,end,inc,out,rows:period.filter(t=>!n||[t.text,t.cat,t.sub,t.beleg,t.kind,t.iban,konten(t).soll,konten(t).haben].join(" ").toLowerCase().includes(n)),period};
+ return{start,end,inc,out,real,period,rows:period.filter(t=>!n||[t.text,t.cat,t.sub,t.beleg,t.note,t.kind,t.iban,dDE(t.date),dec(Math.abs(t.amount)),konten(t).soll,konten(t).haben].join(" ").toLowerCase().includes(n))};
 }
-const title=()=>cur==="all"?"Alle Konten":acc(cur).name;
+const title=()=>isAll()?"Alle Konten":acc(cur).name;
 const periodName=()=>!fYear?"Gesamter Zeitraum":(fMonth?fMonth+"/":"")+fYear;
 const isATM=t=>t.amount<0&&acc(t.acc).type==="bank"&&!t.link&&/geldautomat|bargeld|auszahlung|\batm\b|ga nr/i.test(t.text);
 function toCash(t){
  const id=uid();
- db.tx.push({id,acc:"kasse",date:t.date,amount:-t.amount,text:(t.amount<0?"Abhebung von ":"Einzahlung auf ")+acc(t.acc).name,cat:"Umbuchung",beleg:t.beleg,link:t.id,src:"link"});
+ db.tx.push({id,acc:"kasse",date:t.date,amount:-t.amount,text:(t.amount<0?"Abhebung von ":"Einzahlung auf ")+acc(t.acc).name,cat:"Umbuchung",beleg:t.beleg,link:t.id,src:"link",seq:Date.now()*1000});
  t.link=id;t.cat="Umbuchung";delete t.soll;delete t.haben;
 }
-function render(){
- if(cur!=="all"&&!acc(cur))cur="kasse";
- $("tabs").innerHTML=[...db.accounts,{id:"all",name:"Alle Konten"}].map(a=>`<button data-t="${a.id}" class="${a.id===cur?"on":""}">${esc(a.name)}</button>`).join("");
- $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{cur=b.dataset.t;say("");render()});
- const a=cur==="all"?null:acc(cur),years=[...new Set(db.tx.map(t=>t.date.slice(0,4)))].sort();
- if(fYear&&!years.includes(fYear))fYear=fMonth="";
- let h="";
- if(a?.type==="bank")h+=`<div class="card"><h2>Kontoauszug importieren</h2><input type="file" id="fcsv" accept=".csv,.txt,text/csv"><div class="mut">CSV aus dem Online-Banking. Überlappende Zeiträume werden nicht doppelt gebucht.</div></div>`;
- if(a?.type==="cash")h+=`<form class="card" id="cf"><h2>Barbuchung erfassen</h2><div class="grid">
- <label>Datum<input type="date" id="cd" required value="${today()}"></label>
- <label>Art<select id="ck"><option value="-1">Ausgabe</option><option value="1">Einnahme</option></select></label>
- <label>Betrag (€)<input id="cb" inputmode="decimal" required placeholder="0,00"></label>
- <label>Buchungstext<input id="ct" required></label>
- <label>Kategorie<input id="cc" list="cats"></label>
- <label>Unterkategorie<input id="cu" list="subs"></label>
- <label>Gegenkonto SKR 49<input id="cg" list="skr"></label>
- <label>Beleg-Nr.<input id="cn"></label></div><div class="row"><button class="p">Buchen</button></div></form>`;
- if(a?.iban)h+=`<div class="mut">${esc([a.bank,a.iban,a.bic].filter(Boolean).join(" · "))}</div>`;
- h+=`<div class="row"><select id="sy" aria-label="Jahr"><option value="">Alle Jahre</option>${years.map(y=>`<option ${y===fYear?"selected":""}>${y}</option>`).join("")}</select>
- <select id="sm" aria-label="Monat" ${fYear?"":"disabled"}><option value="">Alle Monate</option>${Array.from({length:12},(_,i)=>String(i+1).padStart(2,"0")).map(m=>`<option ${m===fMonth?"selected":""}>${m}</option>`).join("")}</select>
- <input id="sq" type="search" placeholder="Suchen" value="${esc(q)}">
- ${a?`<button id="be">Konto bearbeiten</button>`:""}
- <button id="bx">CSV exportieren</button><button id="bp">Druckansicht</button></div><div id="table"></div>`;
- $("view").innerHTML=h;
- $("cats").innerHTML=[...new Set(["Umbuchung","Büro","Porto","Fahrtkosten","Material","Bewirtung","Miete","Verkauf",...db.tx.map(t=>t.cat).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join("");
- lists();
- if($("fcsv"))$("fcsv").onchange=async e=>{const f=e.target.files[0];if(f){say("");importDialog(a,decode(await f.arrayBuffer()).replace(/^\uFEFF/,""))}e.target.value=""};
- if($("cf"))$("cf").onsubmit=e=>{e.preventDefault();const v=money($("cb").value);
-  if(!v){say("Bitte einen Betrag größer als 0 eingeben.");return}
-  const d=$("cd").value;db.tx.push({id:uid(),acc:"kasse",date:d,amount:Math.abs(v)*+$("ck").value,text:$("ct").value.trim(),cat:$("cc").value.trim(),sub:$("cu").value.trim(),beleg:$("cn").value.trim(),src:"man",seq:Date.now()*1000,...($("cg").value.trim()?{[$("ck").value==="1"?"haben":"soll"]:$("cg").value.trim()}:{})});
-  if(fYear&&!d.startsWith(fYear+(fMonth?"-"+fMonth:"")))fYear=fMonth="";q="";say("");save();render()};
- $("sy").onchange=e=>{fYear=e.target.value;fMonth="";render()};
- $("sm").onchange=e=>{fMonth=e.target.value;render()};
- $("sq").oninput=e=>{q=e.target.value;table()};
- if($("be"))$("be").onclick=()=>accountDialog(a);
- $("bx").onclick=exportCSV;$("bp").onclick=printView;
- table();
-}
-function table(){
- const F=filtered(),all=cur==="all";
- const atm=F.period.filter(isATM);
- let neg="";
- for(const c of all?db.accounts.filter(a=>a.type==="cash"):[acc(cur)].filter(a=>a.type==="cash")){
-  let b=c.open;const l=db.tx.filter(t=>t.acc===c.id).sort((x,y)=>x.date.localeCompare(y.date)||(x.seq||0)-(y.seq||0));
-  const hit=b<0?{date:""}:l.find(t=>(b+=t.amount)<0);
-  if(hit)neg=`<div class="warn">⚠ Die Handkasse ist ${hit.date?"ab "+dDE(hit.date):"beim Anfangsbestand"} im Minus. Bar ist das nicht möglich: bitte Buchungen oder Anfangsbestand prüfen.</div>`}
- $("table").innerHTML=`<div class="stats">
- <div class="stat">Anfangsbestand<b>${eur(F.start)}</b></div><div class="stat">Einnahmen<b class="in">${eur(F.inc)}</b></div>
- <div class="stat">Ausgaben<b class="out">${eur(Math.abs(F.out))}</b></div><div class="stat">Endbestand<b>${eur(F.end)}</b></div></div>${neg}
- ${atm.length?`<div class="warn">${atm.length} mögliche Bargeldabhebung(en) noch nicht in der Handkasse. <button id="ba">Alle in Handkasse buchen</button></div>`:""}
- <div class="card">${F.rows.length?`<table class="book"><thead><tr><th>Nr.</th><th>Datum</th>${all?"<th>Konto</th>":""}<th>Beleg</th><th>Buchungstext</th><th>Kategorie</th><th>Unterkategorie</th><th>Soll</th><th>Haben</th><th class="n">Einnahme</th><th class="n">Ausgabe</th><th class="n">Bestand</th><th></th></tr></thead><tbody>
- ${F.rows.map(t=>`<tr data-id="${t.id}"><td data-l="Nr.">${t.nr}</td><td>${dDE(t.date)}</td>${all?`<td data-l="Konto">${esc(acc(t.acc).name)}</td>`:""}
- <td data-l="Beleg"><input data-e="beleg" value="${esc(t.beleg)}" aria-label="Beleg-Nr." placeholder="–"></td>
- <td class="wide">${t.extra?`<b>${esc(t.party||t.kind)}</b><div>${esc(t.purpose)}</div><div class="mut">${esc([t.party?t.kind:"",t.valuta&&t.valuta!==t.date?"Valuta "+dDE(t.valuta):""].filter(Boolean).join(" · "))}</div>`:esc(t.text)}</td>
- <td data-l="Kategorie"><input data-e="cat" list="cats" value="${esc(t.cat)}" aria-label="Kategorie" placeholder="–"></td>
- <td data-l="Unterkat."><input data-e="sub" list="subs" value="${esc(t.sub)}" aria-label="Unterkategorie" placeholder="–"></td>
- <td data-l="Soll" data-k><input data-e="soll" list="skr" value="${esc(konten(t).soll)}" aria-label="Sollkonto" title="${esc(SKRname(konten(t).soll))}" placeholder="–"></td>
- <td data-l="Haben" data-k><input data-e="haben" list="skr" value="${esc(konten(t).haben)}" aria-label="Habenkonto" title="${esc(SKRname(konten(t).haben))}" placeholder="–"></td>
- <td class="n in" data-l="Einnahme">${t.amount>=0?eur(t.amount):""}</td><td class="n out" data-l="Ausgabe">${t.amount<0?eur(-t.amount):""}</td><td class="n" data-l="Bestand">${eur(t.bal)}</td>
- <td class="noprint"><button data-i>Details</button> ${acc(t.acc).type==="bank"&&!t.link?`<button data-c title="Als Bargeld in die Handkasse buchen">→ Kasse</button> `:""}<button data-x aria-label="Buchung löschen">✕</button></td></tr>`).join("")}</tbody></table>`:`<p class="mut">Keine Buchungen. ${all?"":acc(cur).type==="bank"?"Importiere oben eine CSV-Datei.":"Erfasse oben eine Barbuchung."}</p>`}</div>`;
- const find=el=>db.tx.find(t=>t.id===el.closest("tr").dataset.id);
- $("table").querySelectorAll("[data-e]").forEach(i=>i.onchange=()=>{find(i)[i.dataset.e]=i.value.trim();save();lists();if(i.dataset.e==="cat")table()});
- $("table").querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>details(find(b)));
- $("table").querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{toCash(find(b));save();table();say("Gegenbuchung in der Handkasse angelegt.")});
- $("table").querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{
-  if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Löschen?";return}
-  const t=find(b),o=db.tx.find(x=>x.id===t.link);
-  if(o){ if(t.src==="link"){delete o.link;o.cat=""} else if(o.src==="link")db.tx=db.tx.filter(x=>x!==o); else delete o.link }
-  db.tx=db.tx.filter(x=>x!==t);save();render()});
- if($("ba"))$("ba").onclick=()=>{atm.forEach(a=>toCash(db.tx.find(t=>t.id===a.id)));save();table()};
-}
-
 function SKRname(n){return({...SKR,...db.plan})[n]||""}
 function lists(){
  const opt=l=>[...new Set(l.filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join("");
@@ -349,18 +309,154 @@ function lists(){
  $("subs").innerHTML=opt(db.tx.map(t=>t.sub));
  $("skr").innerHTML=Object.entries({...SKR,...db.plan}).sort().map(([n,l])=>`<option value="${esc(n)}">${esc(n+" "+l)}</option>`).join("");
 }
-function details(t){
- const k=konten(t),base={Buchungstag:dDE(t.date),Betrag:eur(t.amount),...(t.extra||{Buchungstext:t.text})};
- open(`<form id="df"><h2>Buchung</h2><dl class="info">${Object.entries(base).map(([n,v])=>`<dt>${esc(n)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
- <div class="grid">${[["beleg","Beleg-Nr.",t.beleg,""],["cat","Kategorie",t.cat,"cats"],["sub","Unterkategorie",t.sub,"subs"],["soll","Sollkonto SKR 49",k.soll,"skr"],["haben","Habenkonto SKR 49",k.haben,"skr"],["note","Notiz",t.note,""]].map(([f,l,v,d])=>`<label>${l}<input name="${f}" value="${esc(v)}" ${d?`list="${d}"`:""}></label>`).join("")}</div>
- ${t.party?`<p><label style="flex-direction:row;align-items:center"><input type="checkbox" id="dsim"> Kategorie und Konten auch für gleiche Buchungen ohne Kategorie (gleicher Name und Buchungsart)</label></p>`:""}
- <div class="row"><button class="p">Speichern</button><button type="button" data-close>Schließen</button></div></form>`);
- $("df").onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
-  const sim=$("dsim")?.checked?db.tx.filter(x=>x!==t&&x.acc===t.acc&&!x.cat&&x.party===t.party&&x.kind===t.kind&&Math.sign(x.amount)===Math.sign(t.amount)):[];
+
+/* ---------- Diagramme ---------- */
+const MON=["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+const balanceOf=id=>acc(id).open+db.tx.filter(t=>t.acc===id).reduce((s,t)=>s+t.amount,0);
+function points(open0,rows){ // Stand am Ende jedes Buchungstags
+ const p=[];let b=open0;
+ for(const t of rows){b+=t.amount;const d=Date.parse(t.date);if(p.length&&p.at(-1).d===d)p.at(-1).v=b;else p.push({d,v:b,date:t.date})}
+ return p;
+}
+function linePath(p,w,h){
+ const x0=p[0].d,dx=p.at(-1).d-x0||1,lo=Math.min(0,...p.map(o=>o.v)),hi=Math.max(...p.map(o=>o.v),lo+1);
+ const X=d=>(d-x0)/dx*w,Y=v=>h-(v-lo)/(hi-lo)*h;
+ let d=`M0 ${Y(p[0].v)}`;for(const o of p.slice(1))d+=`H${X(o.d)}V${Y(o.v)}`;
+ return{d:p.length>1?d:d+`H${w}`,X,Y,lo,hi};
+}
+function spark(id){
+ const a=acc(id),p=points(a.open,db.tx.filter(t=>t.acc===id).sort(byTime));
+ if(!p.length)return`<svg></svg>`;
+ return`<svg viewBox="0 -2 200 32" preserveAspectRatio="none" aria-hidden="true"><path d="${linePath(p,200,28).d}" fill="none" stroke="var(--c-in)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function charts(F){
+ if(!F.period.length)return`<p class="mut">Keine Buchungen im Zeitraum.</p>`;
+ const months={};for(const t of F.real){const m=months[t.date.slice(0,7)]??={i:0,o:0};t.amount>0?m.i+=t.amount:m.o-=t.amount}
+ const keys=Object.keys(months).sort(),max=Math.max(1,...keys.flatMap(k=>[months[k].i,months[k].o]));
+ const label=k=>MON[+k.slice(5)-1]+" "+k.slice(2,4);
+ const cats=(sign)=>{const c={};for(const t of F.real)if(Math.sign(t.amount)===sign){const k=t.cat||"Ohne Kategorie",v=Math.abs(t.amount);c[k]??={v:0,sub:{}};c[k].v+=v;const u=t.sub||"ohne Unterkategorie";c[k].sub[u]=(c[k].sub[u]||0)+v}
+  const l=Object.entries(c).sort((a,b)=>b[1].v-a[1].v),top=l[0]?.[1].v||1,sum=l.reduce((s,x)=>s+x[1].v,0),color=sign>0?"--c-in":"--c-out";
+  const bar=(n,v)=>`<span>${esc(n)}</span><span>${eur(v)} <span class="mut">${Math.round(v/sum*100)} %</span></span><i style="width:${v/top*100}%;background:var(${color})"></i>`;
+  return l.map(([n,o])=>`<details><summary class="hbar">${bar(n,o.v)}</summary><div class="sub">${Object.entries(o.sub).sort((a,b)=>b[1]-a[1]).map(([u,v])=>`<div class="hbar">${bar(u,v)}</div>`).join("")}</div></details>`).join("")||`<p class="mut">Keine.</p>`};
+ return`<div class="card"><h2>Einnahmen und Ausgaben je Monat</h2><div class="legend"><span><i style="background:var(--c-in)"></i>Einnahmen</span><span><i style="background:var(--c-out)"></i>Ausgaben</span></div>
+ <div class="cols">${keys.map(k=>`<div class="col" tabindex="0" data-tip="${label(k)}&#10;Einnahmen ${eur(months[k].i)}&#10;Ausgaben ${eur(months[k].o)}"><div class="pair"><span style="height:${months[k].i/max*100}%;background:var(--c-in)"></span><span style="height:${months[k].o/max*100}%;background:var(--c-out)"></span></div>${label(k)}</div>`).join("")}</div>
+ <details><summary class="mut">Als Tabelle</summary><table><tr><th>Monat</th><th class="n">Einnahmen</th><th class="n">Ausgaben</th><th class="n">Saldo</th></tr>${keys.map(k=>`<tr><td>${label(k)}</td><td class="n">${eur(months[k].i)}</td><td class="n">${eur(months[k].o)}</td><td class="n">${eur(months[k].i-months[k].o)}</td></tr>`).join("")}</table></details></div>
+ <div class="card"><h2>Verlauf Kontostand</h2><div class="chart" id="line"></div></div>
+ <div class="card"><h2>Ausgaben nach Kategorie</h2>${cats(-1)}</div><div class="card"><h2>Einnahmen nach Kategorie</h2>${cats(1)}</div>`;
+}
+function tip(e,text){
+ let t=$("tip");if(!text){t?.remove();return}
+ if(!t){t=document.createElement("div");t.id="tip";t.className="tip";document.body.append(t)}
+ t.textContent=text;const r=e.target.getBoundingClientRect(),x=e.clientX||r.x,y=e.clientY||r.y;
+ t.style.left=Math.max(4,Math.min(x+10,innerWidth-t.offsetWidth-4))+"px";t.style.top=Math.max(4,y-t.offsetHeight-10)+"px";
+}
+function drawLine(F){
+ const el=$("line");if(!el)return;
+ const p=points(F.start,F.period),w=Math.max(200,el.clientWidth),h=140,L=linePath(p,w,h);
+ el.innerHTML=`<div class="mut">Höchststand ${eur(Math.max(...p.map(o=>o.v)))} · Tiefststand ${eur(Math.min(...p.map(o=>o.v)))}</div>
+ <svg height="${h+4}" viewBox="0 -2 ${w} ${h+4}" role="img" aria-label="Kontostand von ${dDE(p[0].date)} bis ${dDE(p.at(-1).date)}"><line x1="0" x2="${w}" y1="${L.Y(0)}" y2="${L.Y(0)}" stroke="var(--line)"/><path d="${L.d}" fill="none" stroke="var(--c-in)" stroke-width="2"/><line id="cross" y1="0" y2="${h}" stroke="var(--mut)" opacity="0"/></svg>
+ <div class="row mut" style="justify-content:space-between;margin:0"><span>${dDE(p[0].date)}</span><span>${dDE(p.at(-1).date)}</span></div>`;
+ const s=el.querySelector("svg"),c=el.querySelector("#cross");
+ s.onpointermove=s.onpointerdown=e=>{const x=e.clientX-s.getBoundingClientRect().x;let o=p[0];for(const n of p)if(L.X(n.d)<=x)o=n;
+  c.setAttribute("x1",L.X(o.d));c.setAttribute("x2",L.X(o.d));c.setAttribute("opacity",1);tip(e,dDE(o.date)+"\n"+eur(o.v))};
+ s.onpointerleave=()=>{c.setAttribute("opacity",0);tip()};
+}
+
+/* ---------- Ansicht ---------- */
+function negWarn(){
+ for(const c of db.accounts.filter(a=>a.type==="cash"&&(isAll()||a.id===cur))){
+  let b=c.open;const l=db.tx.filter(t=>t.acc===c.id).sort(byTime),hit=b<0?{date:""}:l.find(t=>(b+=t.amount)<0);
+  if(hit)return`<div class="warn">⚠ Die Handkasse ist ${hit.date?"ab "+dDE(hit.date):"beim Anfangsbestand"} im Minus. Bitte Buchungen oder Anfangsbestand prüfen.</div>`}
+ return"";
+}
+function render(){
+ if(!isAll()&&!acc(cur))cur="home";
+ tip();
+ $("tabs").innerHTML=[{id:"home",name:"Übersicht"},...db.accounts,{id:"all",name:"Alle Buchungen"}].map(a=>`<button data-t="${a.id}" class="${a.id===cur?"on":""}">${esc(a.name)}</button>`).join("");
+ $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.t));
+ const a=isAll()?null:acc(cur),years=[...new Set(db.tx.map(t=>t.date.slice(0,4)))].sort();
+ if(fYear&&!years.includes(fYear))fYear=fMonth="";
+ let h="";
+ if(cur==="home"){
+  const total=db.accounts.reduce((s,x)=>s+balanceOf(x.id),0);
+  h+=`<div class="card hero"><span class="mut">Gesamtbestand aller Konten</span><b>${eur(total)}</b></div><div class="accs">${db.accounts.map(x=>{const last=db.tx.filter(t=>t.acc===x.id).map(t=>t.date).sort().at(-1);
+   return`<button data-go="${x.id}">${esc(x.name)}<b class="${balanceOf(x.id)<0?"out":""}">${eur(balanceOf(x.id))}</b><span class="mut">${last?"letzte Buchung "+dDE(last):"noch keine Buchungen"}</span>${spark(x.id)}</button>`}).join("")}</div>`;
+ }else if(a){
+  h+=`<div class="card hero"><span class="mut">${esc([a.bank,a.iban].filter(Boolean).join(" · ")||"Aktueller Kontostand")}</span><b>${eur(balanceOf(a.id))}</b></div>`;
+  if(a.type==="bank")h+=`<div class="row"><label class="btn p" style="font-size:14px;color:var(--on)">CSV importieren<input type="file" id="fcsv" accept=".csv,.txt,text/csv" hidden></label><button id="be">Konto bearbeiten</button></div>`;
+  else h+=`<details class="card" id="cashbox"><summary><b>+ Barbuchung</b></summary><form id="cf"><div class="grid" style="margin-top:8px">
+   <label>Datum<input type="date" id="cd" required value="${today()}"></label>
+   <label>Art<select id="ck"><option value="-1">Ausgabe</option><option value="1">Einnahme</option></select></label>
+   <label>Betrag (€)<input id="cb" inputmode="decimal" required placeholder="0,00"></label>
+   <label>Buchungstext<input id="ct" required></label>
+   <label>Kategorie<input id="cc" list="cats"></label>
+   <label>Unterkategorie<input id="cu" list="subs"></label>
+   <label>Gegenkonto SKR 49<input id="cg" list="skr"></label>
+   <label>Beleg-Nr.<input id="cn"></label></div><div class="row"><button class="p">Buchen</button></div></form></details><div class="row"><button id="be">Konto bearbeiten</button></div>`;
+ }
+ h+=`<div class="row"><select id="sy" aria-label="Jahr"><option value="">Alle Jahre</option>${years.map(y=>`<option ${y===fYear?"selected":""}>${y}</option>`).join("")}</select>
+ <select id="sm" aria-label="Monat" ${fYear?"":"disabled"}><option value="">Alle Monate</option>${MON.map((n,i)=>{const m=String(i+1).padStart(2,"0");return`<option value="${m}" ${m===fMonth?"selected":""}>${n}</option>`}).join("")}</select>
+ ${cur==="home"?"":`<span class="seg"><button data-v="list" class="${view==="list"?"on":""}">Buchungen</button> <button data-v="charts" class="${view==="charts"?"on":""}">Auswertung</button></span>`}
+ <details class="menu"><summary class="btn">Export</summary><div><button id="bx">CSV exportieren</button><button id="bp">Druckansicht</button></div></details></div>
+ ${cur!=="home"&&view==="list"?`<div class="row"><input id="sq" type="search" placeholder="Suchen: Name, Zweck, Betrag …" value="${esc(q)}" style="flex:1"><button id="exp">Alle aufklappen</button></div>`:""}<div id="content"></div>`;
+ $("view").innerHTML=h;lists();
+ $("view").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+ $("view").querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
+ if($("fcsv"))$("fcsv").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(f){say("");importDialog(a,decode(await f.arrayBuffer()).replace(/^\uFEFF/,""))}};
+ if($("cf"))$("cf").onsubmit=e=>{e.preventDefault();const v=money($("cb").value);
+  if(!v){say("Bitte einen Betrag größer als 0 eingeben.");return}
+  const d=$("cd").value,g=$("cg").value.trim();db.tx.push({id:uid(),acc:"kasse",date:d,amount:Math.abs(v)*+$("ck").value,text:$("ct").value.trim(),cat:$("cc").value.trim(),sub:$("cu").value.trim(),beleg:$("cn").value.trim(),src:"man",seq:Date.now()*1000,...(g?{[$("ck").value==="1"?"haben":"soll"]:g}:{})});
+  if(fYear&&!d.startsWith(fYear+(fMonth?"-"+fMonth:"")))fYear=fMonth="";q="";say("Gebucht.");save();render()};
+ $("sy").onchange=e=>{fYear=e.target.value;fMonth="";render()};
+ $("sm").onchange=e=>{fMonth=e.target.value;render()};
+ if($("sq"))$("sq").oninput=e=>{q=e.target.value;content()};
+ if($("exp"))$("exp").onclick=e=>{const all=[...$("content").querySelectorAll(".tx")],open=all.some(d=>!d.open);all.forEach(d=>{d.open=open;open?(opened.add(d.dataset.id),fill(d)):opened.delete(d.dataset.id)});e.target.textContent=open?"Alle zuklappen":"Alle aufklappen"};
+ if($("be"))$("be").onclick=()=>accountDialog(a);
+ $("bx").onclick=exportCSV;$("bp").onclick=printView;
+ content();
+}
+function go(id){cur=id;view="list";q="";opened.clear();say("");render()}
+function content(){
+ const F=filtered(),el=$("content"),atm=F.period.filter(isATM);
+ let h=`<div class="stats"><div>Anfang<b>${eur(F.start)}</b></div><div>Einnahmen<b class="in">${eur(F.inc)}</b></div><div>Ausgaben<b class="out">${eur(Math.abs(F.out))}</b></div><div>Ende<b>${eur(F.end)}</b></div></div>${negWarn()}`;
+ if(cur==="home"||view==="charts"){el.innerHTML=h+charts(F);drawLine(F);el.querySelector(".cols")?.scrollTo(1e9,0);
+  el.querySelectorAll("[data-tip]").forEach(c=>{c.onpointermove=c.onpointerdown=c.onfocus=e=>tip(e,c.dataset.tip);c.onpointerleave=c.onblur=()=>tip()});return}
+ if(atm.length)h+=`<div class="warn">${atm.length} mögliche Bargeldabhebung(en) noch nicht in der Handkasse. <button id="ba">In Handkasse buchen</button></div>`;
+ const groups={};for(const t of [...F.rows].reverse())(groups[t.date.slice(0,7)]??=[]).push(t);
+ for(const[m,l]of Object.entries(groups)){
+  const s=l.reduce((n,t)=>n+t.amount,0);
+  h+=`<div class="month"><span>${MON[+m.slice(5)-1]} ${m.slice(0,4)}</span><span>${l.length} Buchungen · ${s>0?"+":""}${eur(s)}</span></div><div class="list">${l.map(t=>`<details class="tx" data-id="${t.id}"><summary><span class="mut">${t.date.slice(8)}.${t.date.slice(5,7)}.</span>
+   <span class="t"><b>${esc(t.party||t.kind||t.text)}</b><span class="mut">${esc([cur==="all"?acc(t.acc).name:"",t.cat?t.cat+(t.sub?" / "+t.sub:""):"",t.purpose||t.kind].filter(Boolean).join(" · "))}</span></span>
+   <span class="a"><b class="${t.amount<0?"out":"in"}">${t.amount>0?"+":""}${eur(t.amount)}</b><span class="mut">${eur(t.bal)}</span></span></summary><div class="body"></div></details>`).join("")}</div>`}
+ if(!F.rows.length)h+=`<p class="mut">Keine Buchungen.</p>`;
+ el.innerHTML=h;rowsNow=new Map(F.rows.map(t=>[t.id,t]));
+ el.querySelectorAll(".tx").forEach(d=>{
+  d.ontoggle=()=>{if(d.open){opened.add(d.dataset.id);fill(d)}else opened.delete(d.dataset.id)};
+  if(opened.has(d.dataset.id)){d.open=true;fill(d)}});
+ if($("ba"))$("ba").onclick=()=>{atm.forEach(a=>toCash(db.tx.find(t=>t.id===a.id)));save();render()};
+}
+/* Inhalt einer Buchung erst beim Aufklappen erzeugen */
+function fill(d){
+ const box=d.querySelector(".body");if(box.firstChild)return;
+ const t=db.tx.find(x=>x.id===d.dataset.id),r=rowsNow.get(t.id),k=konten(t);
+ const info={"Nr.":r.nr,Konto:acc(t.acc).name,Buchungstag:dDE(t.date),Betrag:eur(t.amount),"Bestand danach":eur(r.bal),...(t.extra||{Buchungstext:t.text})};
+ box.innerHTML=`<dl class="info">${Object.entries(info).map(([n,v])=>`<dt>${esc(n)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+ <form><div class="grid">${[["beleg","Beleg-Nr.",t.beleg,""],["cat","Kategorie",t.cat,"cats"],["sub","Unterkategorie",t.sub,"subs"],["soll","Sollkonto SKR 49",k.soll,"skr"],["haben","Habenkonto SKR 49",k.haben,"skr"],["note","Notiz",t.note,""]].map(([f,l,v,list])=>`<label>${l}<input name="${f}" value="${esc(v)}" ${list?`list="${list}"`:""}></label>`).join("")}</div>
+ ${t.party?`<label class="ck"><input type="checkbox" name="sim"> Kategorie und Konten auch für gleiche Buchungen ohne Kategorie</label>`:""}
+ <div class="row"><button class="p">Speichern</button>${acc(t.acc).type==="bank"&&!t.link?`<button type="button" data-c title="Nur bei Abhebung oder Bareinzahlung">→ Kasse</button>`:""}<button type="button" data-x>Löschen</button></div></form>`;
+ const form=box.querySelector("form");
+ form.onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(form));
+  const sim=f.sim?db.tx.filter(x=>x!==t&&x.acc===t.acc&&!x.cat&&x.party===t.party&&x.kind===t.kind&&Math.sign(x.amount)===Math.sign(t.amount)):[];
   for(const n of["beleg","note","cat","sub"])t[n]=f[n].trim();
   for(const n of["soll","haben"]){const v=f[n].trim();if(v!==k[n])t[n]=v}
   for(const x of sim){x.cat=t.cat;x.sub=t.sub;for(const n of["soll","haben"])if(t[n]!==undefined)x[n]=t[n]}
-  save();dlg.close();lists();table()};
+  save();say(sim.length?`Gespeichert, auch für ${sim.length} weitere Buchungen.`:"Gespeichert.");lists();content()};
+ const c=box.querySelector("[data-c]");if(c)c.onclick=()=>{toCash(t);save();say("Gegenbuchung in der Handkasse angelegt.");render()};
+ box.querySelector("[data-x]").onclick=e=>{
+  if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent="Wirklich löschen?";return}
+  const o=db.tx.find(x=>x.id===t.link);
+  if(o){if(t.src==="link"){delete o.link;o.cat=""}else if(o.src==="link")db.tx=db.tx.filter(x=>x!==o);else delete o.link}
+  db.tx=db.tx.filter(x=>x!==t);opened.delete(t.id);save();render()};
 }
 $("bPlan").onclick=()=>$("fPlan").click();
 $("fPlan").onchange=async e=>{
@@ -412,10 +508,26 @@ $("fRestore").onchange=async e=>{
   const idOK=s=>typeof s==="string"&&/^[a-z0-9]+$/.test(s);
   if(d.v!==1||!d.accounts.some(a=>a.id==="kasse")||!d.accounts.every(a=>idOK(a.id)&&Number.isInteger(a.open))||!d.tx.every(t=>idOK(t.id)&&Number.isInteger(t.amount)&&/^\d{4}-\d\d-\d\d$/.test(t.date)&&d.accounts.some(a=>a.id===t.acc)))throw 0;d.maps??={}}
  catch(x){say("Das ist keine gültige Kassenbuch-Sicherung.");return}
- open(`<h2>Sicherung laden?</h2><p>Die aktuellen Daten werden ersetzt durch ${d.accounts.length} Konten und ${d.tx.length} Buchungen.</p><div class="row"><button class="p" id="ry">Ersetzen</button><button data-close>Abbrechen</button></div>`);
- $("ry").onclick=()=>{db=d;cur="kasse";fYear=fMonth=q="";save();dlg.close();render()};
+ open(`<h2>Sicherung laden</h2><p>Die Datei enthält ${d.accounts.length} Konten und ${d.tx.length} Buchungen.</p><div class="row"><button class="p" id="rm">Nur ergänzen</button><button id="ry">Alles überschreiben</button><button data-close>Abbrechen</button></div><p class="mut">Ergänzen lässt vorhandene Buchungen unverändert. Überschreiben ersetzt alle aktuellen Daten.</p>`);
+ const done=t=>{cur="home";fYear=fMonth=q="";save();dlg.close();render();say(t)};
+ $("ry").onclick=e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent="Wirklich überschreiben?";return}db=d;done("Sicherung geladen.")};
+ $("rm").onclick=()=>done(`${merge(d)} Buchungen ergänzt.`);
 };
+function merge(d){
+ const map={};
+ for(const a of d.accounts){const m=db.accounts.find(x=>x.id===a.id||(a.iban&&x.iban===a.iban))||db.accounts.find(x=>x.name===a.name&&x.type===a.type);
+  if(m)map[a.id]=m.id;else{db.accounts.push(a);map[a.id]=a.id}}
+ const key=(t,a)=>[a,t.date,t.amount,t.raw??t.text].join("|"),ids=new Set(db.tx.map(t=>t.id)),have={};
+ for(const t of db.tx)have[key(t,t.acc)]=(have[key(t,t.acc)]||0)+1;
+ let n=0;
+ for(const t of d.tx){const a=map[t.acc],k=key(t,a);
+  if(have[k]>0){have[k]--;continue}if(ids.has(t.id))continue;
+  db.tx.push({...t,acc:a});n++}
+ db.plan={...d.plan,...db.plan};db.maps={...d.maps,...db.maps};
+ return n;
+}
 render();
+addEventListener("click",e=>document.querySelectorAll("details.menu[open]").forEach(m=>{if(!m.contains(e.target)||e.target.closest("button"))m.open=false}));
 if(!storeOK)say("Dieser Browser speichert nichts dauerhaft. Bitte regelmäßig eine Sicherung speichern.");
 </script>
 </body>
