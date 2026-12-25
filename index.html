@@ -199,7 +199,7 @@ function importRows(accId,list,mode){
   if(o.src==="book"){Object.assign(o,data,{date:t.date,text:t.text,raw:t.text,src:"csv",seq:stamp+i})}
   else if(mode==="add"){for(const[k,v]of Object.entries(data))if(k!=="extra"&&(o[k]==null||o[k]===""))o[k]=v;o.extra={...t.extra,...o.extra}}
   else{Object.assign(o,data,{text:t.text,raw:t.text});
-   if(mode==="all"){o.cat=o.link?"Umbuchung":"";o.sub=o.beleg="";delete o.note;delete o.soll;delete o.haben}}
+   if(mode==="all"){o.cat=o.link?"Umbuchung":"";o.sub=o.beleg="";delete o.note;delete o.files;delete o.soll;delete o.haben}}
   o.seq??=stamp+i;
   if(JSON.stringify(o)!==before)changed++});
  return{n,dup,changed};
@@ -304,7 +304,7 @@ function filtered(){
  const inc=real.reduce((s,t)=>s+Math.max(t.amount,0),0),out=real.reduce((s,t)=>s+Math.min(t.amount,0),0);
  const end=start+period.reduce((s,t)=>s+t.amount,0);
  const n=q.toLowerCase();
- return{start,end,inc,out,real,period,rows:period.filter(t=>!onlyMissing||noText(t)).filter(t=>!n||[t.text,...(t.tags||[]),t.buchtext,t.longtext,t.event,t.party,t.cat,t.sub,t.beleg,t.note,t.kind,t.iban,dDE(t.date),dec(Math.abs(t.amount)),konten(t).soll,konten(t).haben].join(" ").toLowerCase().includes(n))};
+ return{start,end,inc,out,real,period,rows:period.filter(t=>!onlyMissing||noText(t)).filter(t=>!n||[t.text,t.files,...(t.tags||[]),t.buchtext,t.longtext,t.event,t.party,t.cat,t.sub,t.beleg,t.note,t.kind,t.iban,dDE(t.date),dec(Math.abs(t.amount)),konten(t).soll,konten(t).haben].join(" ").toLowerCase().includes(n))};
 }
 const title=()=>isAll()?"Alle Konten":acc(cur).name;
 const periodName=()=>fFrom||fTo?[fFrom&&"von "+dDE(fFrom),fTo&&"bis "+dDE(fTo)].filter(Boolean).join(" "):!fYear?"Gesamter Zeitraum":(fMonth?fMonth+"/":"")+fYear;
@@ -660,9 +660,27 @@ function wireDrill(el){
 const noText=t=>!(t.longtext||"").trim();
 const headline=t=>(t.longtext||"").replace(/^\s*Belegnummer\s*\d{4}-\d\d-\d{3}\s*/i,"").replace(/\s+/g," ").trim()||t.buchtext||t.party||t.kind||t.text;
 const txHTML=(t,withYear)=>`<details class="tx" data-id="${t.id}"><summary><span class="mut">${t.date.slice(8)}.${t.date.slice(5,7)}.${withYear?t.date.slice(2,4):""}</span>
- <span class="t"><b>${esc(headline(t))}</b><span class="mut">${noText(t)?`<em class="miss">⚠ Text fehlt</em>`:""}${esc([cur==="all"||cur==="home"?acc(t.acc).name:"",t.cat?t.cat+(t.sub?" / "+t.sub:""):"",...(t.tags||[]).map(g=>"#"+g),t.buchtext?t.party:t.purpose||t.kind].filter(Boolean).join(" · "))}</span></span>
+ <span class="t"><b>${esc(headline(t))}</b><span class="mut">${noText(t)?`<em class="miss">⚠ Text fehlt</em>`:""}${fileList(t.files).length?"📎 ":""}${esc([cur==="all"||cur==="home"?acc(t.acc).name:"",t.cat?t.cat+(t.sub?" / "+t.sub:""):"",...(t.tags||[]).map(g=>"#"+g),t.buchtext?t.party:t.purpose||t.kind].filter(Boolean).join(" · "))}</span></span>
  <span class="a"><b class="${t.amount<0?"out":"in"}">${t.amount>0?"+":""}${eur(t.amount)}</b><span class="mut">${eur(t.bal)}</span></span></summary><div class="body"></div></details>`;
 /* Buchung in drei Bereichen */
+/* Beleg-Verweise: Web-Adresse, Pfad auf dem PC oder Pfad relativ zur index.html */
+function fileHref(p){
+ p=p.trim().replace(/^"|"$/g,"");
+ if(/^https?:\/\//i.test(p))return{url:p,web:true};
+ const enc=x=>encodeURI(x).replace(/#/g,"%23").replace(/\?/g,"%3F");
+ if(/^file:/i.test(p))return{url:p};
+ const x=p.replace(/\\/g,"/");
+ if(/^[a-z]:\//i.test(x))return{url:"file:///"+enc(x)};
+ if(x.startsWith("//"))return{url:"file:"+enc(x)};
+ if(x.startsWith("/"))return{url:"file://"+enc(x)};
+ return{url:"./"+enc(x)}; // "./" verhindert Adressen wie javascript:
+}
+const fileList=v=>String(v||"").split("\n").map(x=>x.trim()).filter(Boolean);
+function fileLinks(v){
+ const local=location.protocol==="file:";
+ return fileList(v).map(p=>{const h=fileHref(p),name=p.replace(/"/g,"").split(/[\\/]/).filter(Boolean).pop()||p;
+  return h.web||local?`<a class="btn" href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">📎 ${esc(name)}</a>`:`<span class="mut">📎 ${esc(p)} (nur öffnen, wenn die App als Datei am PC läuft)</span>`}).join("");
+}
 function fill(d){
  const box=d.querySelector(".body");if(box.firstChild)return;
  const t=db.tx.find(x=>x.id===d.dataset.id),r=rowsNow.get(t.id),k=konten(t);
@@ -671,12 +689,13 @@ function fill(d){
  box.innerHTML=`<form><h3>1 · Bankimportdaten</h3>${dl({"Nr.":r.nr,Konto:acc(t.acc).name,Buchungstag:dDE(t.date),Betrag:eur(t.amount),"Bestand danach":eur(r.bal),...(t.extra||{})})}${t.extra?"":`<p class="mut">Keine Bankdaten zu dieser Buchung.</p>`}
  <h3>2 · Kassenbuchdaten</h3><div class="grid">${catSelects(t.cat,t.sub)}</div>${tagBoxes(t.tags)}<label>Text (ausführlich)<textarea name="longtext" rows="3">${esc(t.longtext)}</textarea></label>
  <h3>3 · Buchungsdaten</h3><div class="grid">${field("soll","Sollkonto SKR 49",k.soll,"skr")}${field("haben","Habenkonto SKR 49",k.haben,"skr")}${field("beleg","Beleg-Nr.",t.beleg)}${field("buchtext","Buchungstext",t.buchtext)}${BOOKF.filter(([f])=>f!=="buchtext"&&f!=="longtext").map(([f,l])=>field(f,l,t[f])).join("")}${field("note","Notiz",t.note)}</div>
+ <label style="margin-top:8px">Beleg-Dateien (PDF): ein Link oder Pfad je Zeile<textarea name="files" rows="2" placeholder="Belege/2026-01-001.pdf">${esc(t.files)}</textarea></label><div class="row">${fileLinks(t.files)}</div>
  ${t.party?`<label class="ck"><input type="checkbox" name="sim"> Kategorie, Tags und Konten auch für gleiche Buchungen ohne Kategorie</label>`:""}
  <div class="row"><button class="p">Speichern</button>${acc(t.acc).type==="bank"&&!t.link?`<button type="button" data-c title="Nur bei Abhebung oder Bareinzahlung">→ Kasse</button>`:""}<button type="button" data-x>Löschen</button></div></form>`;
  const form=box.querySelector("form");linkSelects(form);
  form.onsubmit=e=>{e.preventDefault();const data=new FormData(form),f=Object.fromEntries(data);
   const sim=f.sim?db.tx.filter(x=>x!==t&&x.acc===t.acc&&!x.cat&&x.party===t.party&&x.kind===t.kind&&Math.sign(x.amount)===Math.sign(t.amount)):[];
-  for(const n of["beleg","note","cat",...BOOKF.map(x=>x[0])])t[n]=(f[n]??"").trim();
+  for(const n of["beleg","note","files","cat",...BOOKF.map(x=>x[0])])t[n]=(f[n]??"").trim();
   t.sub=f.sub||"";t.tags=data.getAll("tag");
   for(const n of["soll","haben"]){const v=f[n].trim();if(v!==k[n])t[n]=v}
   for(const x of sim){x.cat=t.cat;x.sub=t.sub;x.tags=[...new Set([...(x.tags||[]),...t.tags])];for(const n of["soll","haben"])if(t[n]!==undefined)x[n]=t[n]}
@@ -703,11 +722,11 @@ function exportCSV(){
  const F=filtered();
  const cell=s=>{s=String(s);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
  const extraCols=[...new Set(F.period.flatMap(t=>Object.keys(t.extra||{})))];
- const head=["Nr","Datum","Valuta","Konto","Beleg","Buchungstext","Kategorie","Unterkategorie","Tags","Sollkonto","Habenkonto","Einnahme","Ausgabe","Bestand","Notiz",...BOOKF.map(f=>f[1])];
+ const head=["Nr","Datum","Valuta","Konto","Beleg","Buchungstext","Kategorie","Unterkategorie","Tags","Sollkonto","Habenkonto","Einnahme","Ausgabe","Bestand","Notiz","Beleg-Dateien",...BOOKF.map(f=>f[1])];
  const raw=v=>/^-?[\d.]+(,\d+)?$/.test(v)?v:cell(v);
  const lines=[[...head,...extraCols.map(c=>cell("Bank: "+c))].join(";"),
-  ["","","",cell(title()),"",cell("Anfangsbestand"),"","","","","","","",dec(F.start),"",...BOOKF.map(()=>"")].join(";"),
-  ...F.period.map(t=>[t.nr,dDE(t.date),t.valuta?dDE(t.valuta):"",cell(acc(t.acc).name),cell(t.beleg),cell(t.text),cell(t.cat),cell(t.sub||""),cell((t.tags||[]).join(", ")),cell(konten(t).soll),cell(konten(t).haben),t.amount>=0?dec(t.amount):"",t.amount<0?dec(-t.amount):"",dec(t.bal),cell(t.note||""),...BOOKF.map(f=>cell(t[f[0]]||"")),...extraCols.map(c=>raw(t.extra?.[c]??""))].join(";"))];
+  ["","","",cell(title()),"",cell("Anfangsbestand"),"","","","","","","",dec(F.start),"","",...BOOKF.map(()=>"")].join(";"),
+  ...F.period.map(t=>[t.nr,dDE(t.date),t.valuta?dDE(t.valuta):"",cell(acc(t.acc).name),cell(t.beleg),cell(t.text),cell(t.cat),cell(t.sub||""),cell((t.tags||[]).join(", ")),cell(konten(t).soll),cell(konten(t).haben),t.amount>=0?dec(t.amount):"",t.amount<0?dec(-t.amount):"",dec(t.bal),cell(t.note||""),cell(fileList(t.files).join(" | ")),...BOOKF.map(f=>cell(t[f[0]]||"")),...extraCols.map(c=>raw(t.extra?.[c]??""))].join(";"))];
  saveFile(`Kassenbuch_${slug()}.csv`,"\uFEFF"+lines.join("\r\n"),"text/csv");
 }
 function printView(){
