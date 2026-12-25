@@ -53,6 +53,7 @@ textarea{width:100%}select:disabled{opacity:.5}.tags{display:flex;flex-wrap:wrap
 summary.trow>span:first-child::before{content:"▸ ";color:var(--mut)}details[open]>summary.trow>span:first-child::before{content:"▾ "}.trow.total{font-weight:700;border:0}
 summary.hbar>span:first-child::before{content:"▸ ";color:var(--mut)}details[open]>summary.hbar>span:first-child::before{content:"▾ "}
 .col{white-space:nowrap}
+.miss{font-style:normal;background:var(--warn);color:var(--ink);border-radius:4px;padding:0 5px;margin-right:5px}
 </style>
 </head>
 <body>
@@ -80,7 +81,7 @@ const dDE=iso=>iso.split("-").reverse().join(".");
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const opened=new Set();
 const fresh=()=>({v:1,accounts:[{id:"kasse",name:"Handkasse",type:"cash",open:0}],tx:[],maps:{}});
-let db=fresh(),cur="home",view="list",rowsNow=new Map(),fYear="",fMonth="",fFrom="",fTo="",q="",storeOK=true,downloads=null;
+let db=fresh(),cur="home",view="list",rowsNow=new Map(),fYear="",fMonth="",fFrom="",fTo="",onlyMissing=false,q="",storeOK=true,downloads=null;
 try{const s=localStorage.getItem(KEY);if(s)db=JSON.parse(s)}catch(e){storeOK=false}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){storeOK=false;say("Speichern im Browser nicht möglich. Bitte eine Sicherung speichern.")}}
 function say(t){$("msg").innerHTML=t?`<div class="warn">${esc(t)}</div>`:""}
@@ -303,7 +304,7 @@ function filtered(){
  const inc=real.reduce((s,t)=>s+Math.max(t.amount,0),0),out=real.reduce((s,t)=>s+Math.min(t.amount,0),0);
  const end=start+period.reduce((s,t)=>s+t.amount,0);
  const n=q.toLowerCase();
- return{start,end,inc,out,real,period,rows:period.filter(t=>!n||[t.text,...(t.tags||[]),t.buchtext,t.longtext,t.event,t.party,t.cat,t.sub,t.beleg,t.note,t.kind,t.iban,dDE(t.date),dec(Math.abs(t.amount)),konten(t).soll,konten(t).haben].join(" ").toLowerCase().includes(n))};
+ return{start,end,inc,out,real,period,rows:period.filter(t=>!onlyMissing||noText(t)).filter(t=>!n||[t.text,...(t.tags||[]),t.buchtext,t.longtext,t.event,t.party,t.cat,t.sub,t.beleg,t.note,t.kind,t.iban,dDE(t.date),dec(Math.abs(t.amount)),konten(t).soll,konten(t).haben].join(" ").toLowerCase().includes(n))};
 }
 const title=()=>isAll()?"Alle Konten":acc(cur).name;
 const periodName=()=>fFrom||fTo?[fFrom&&"von "+dDE(fFrom),fTo&&"bis "+dDE(fTo)].filter(Boolean).join(" "):!fYear?"Gesamter Zeitraum":(fMonth?fMonth+"/":"")+fYear;
@@ -347,7 +348,7 @@ function charts(F){
  <div class="cols">${keys.map(k=>`<div class="col" tabindex="0" data-tip="${label(k)}&#10;Einnahmen ${eur(months[k].i)}&#10;Ausgaben ${eur(months[k].o)}"><div class="pair"><span style="height:${months[k].i/max*100}%;background:var(--c-in)"></span><span style="height:${months[k].o/max*100}%;background:var(--c-out)"></span></div>${MON[+k.slice(5)-1]}<br>${k.slice(2,4)}</div>`).join("")}</div>
  <details><summary class="mut">Als Tabelle</summary><table><tr><th>Monat</th><th class="n">Einnahmen</th><th class="n">Ausgaben</th><th class="n">Saldo</th></tr>${keys.map(k=>`<tr><td>${label(k)}</td><td class="n">${eur(months[k].i)}</td><td class="n">${eur(months[k].o)}</td><td class="n">${eur(months[k].i-months[k].o)}</td></tr>`).join("")}</table></details></div>
  <div class="card"><h2>Verlauf Kontostand</h2><div class="chart" id="line"></div></div>
- ${catTable(F.real)}${tagTable(F.real)}
+ ${catTable(F.real)}${accTable(F.period)}${tagTable(F.real)}
  <div class="card"><h2>Ausgaben nach Kategorie</h2>${bars(F.real,-1)}</div><div class="card"><h2>Einnahmen nach Kategorie</h2>${bars(F.real,1)}</div>`;
 }
 function tip(e,text){
@@ -397,7 +398,7 @@ function render(){
    <label>Buchungstext<input id="ct" required></label>
    ${catSelects("","")}
    <label>Gegenkonto SKR 49<input id="cg" list="skr"></label>
-   <label>Beleg-Nr.<input id="cn"></label><label>Veranstaltung<input id="cv"></label></div>${tagBoxes([])}<div class="row"><button class="p">Buchen</button></div></form></details><div class="row"><button id="be">Konto bearbeiten</button></div>`;
+   <label>Beleg-Nr.<input id="cn"></label><label>Veranstaltung<input id="cv"></label><label style="grid-column:1/-1">Text (ausführlich)<textarea id="cl" rows="2"></textarea></label></div>${tagBoxes([])}<div class="row"><button class="p">Buchen</button></div></form></details><div class="row"><button id="be">Konto bearbeiten</button></div>`;
  }
  h+=`<div class="row"><select id="sy" aria-label="Jahr"><option value="">Alle Jahre</option>${years.map(y=>`<option ${y===fYear?"selected":""}>${y}</option>`).join("")}</select>
  <select id="sm" aria-label="Monat" ${fYear?"":"disabled"}><option value="">Alle Monate</option>${MON.map((n,i)=>{const m=String(i+1).padStart(2,"0");return`<option value="${m}" ${m===fMonth?"selected":""}>${n}</option>`}).join("")}</select>
@@ -405,7 +406,7 @@ function render(){
  ${fFrom||fTo||fYear?`<button id="sr">Zurücksetzen</button>`:""}
  ${cur==="home"?"":`<span class="seg"><button data-v="list" class="${view==="list"?"on":""}">Buchungen</button> <button data-v="charts" class="${view==="charts"?"on":""}">Auswertung</button></span>`}
  <details class="menu"><summary class="btn">Export</summary><div><button id="bx">CSV exportieren</button><button id="bp">Druckansicht</button></div></details></div>
- ${cur!=="home"&&view==="list"?`<div class="row"><input id="sq" type="search" placeholder="Suchen: Name, Zweck, Betrag …" value="${esc(q)}" style="flex:1"><button id="exp">Alle aufklappen</button></div>`:""}<div id="content"></div>`;
+ ${cur!=="home"&&view==="list"?`<div class="row"><input id="sq" type="search" placeholder="Suchen: Name, Zweck, Betrag …" value="${esc(q)}" style="flex:1"><button id="miss" class="${onlyMissing?"p":""}" aria-pressed="${onlyMissing}">Ohne Text (${filtered().period.filter(noText).length})</button><button id="exp">Alle aufklappen</button></div>`:""}<div id="content"></div>`;
  $("view").innerHTML=h;lists();
  $("view").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
  $("view").querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
@@ -413,20 +414,21 @@ function render(){
  if($("cf"))linkSelects($("cf"));
  if($("cf"))$("cf").onsubmit=e=>{e.preventDefault();const v=money($("cb").value);
   if(!v){say("Bitte einen Betrag größer als 0 eingeben.");return}
-  const d=$("cd").value,g=$("cg").value.trim();db.tx.push({id:uid(),acc:"kasse",date:d,amount:Math.abs(v)*+$("ck").value,text:$("ct").value.trim(),cat:$("cf").elements.cat.value,sub:$("cf").elements.sub.value,tags:new FormData($("cf")).getAll("tag"),beleg:$("cn").value.trim(),event:$("cv").value.trim(),src:"man",seq:Date.now()*1000,...(g?{[$("ck").value==="1"?"haben":"soll"]:g}:{})});
+  const d=$("cd").value,g=$("cg").value.trim();db.tx.push({id:uid(),acc:"kasse",date:d,amount:Math.abs(v)*+$("ck").value,text:$("ct").value.trim(),cat:$("cf").elements.cat.value,sub:$("cf").elements.sub.value,tags:new FormData($("cf")).getAll("tag"),beleg:$("cn").value.trim(),event:$("cv").value.trim(),longtext:$("cl").value.trim(),src:"man",seq:Date.now()*1000,...(g?{[$("ck").value==="1"?"haben":"soll"]:g}:{})});
   if((fYear&&!d.startsWith(fYear+(fMonth?"-"+fMonth:"")))||(fFrom&&d<fFrom)||(fTo&&d>fTo))fYear=fMonth=fFrom=fTo="";q="";say("Gebucht.");save();render()};
  $("sy").onchange=e=>{fYear=e.target.value;fMonth=fFrom=fTo="";render()};
  $("sm").onchange=e=>{fMonth=e.target.value;fFrom=fTo="";render()};
  $("sf").onchange=e=>{fFrom=e.target.value;fYear=fMonth="";render()};
  $("st").onchange=e=>{fTo=e.target.value;fYear=fMonth="";render()};
  if($("sr"))$("sr").onclick=()=>{fYear=fMonth=fFrom=fTo="";render()};
+ if($("miss"))$("miss").onclick=()=>{onlyMissing=!onlyMissing;render()};
  if($("sq"))$("sq").oninput=e=>{q=e.target.value;content()};
  if($("exp"))$("exp").onclick=e=>{const all=[...$("content").querySelectorAll(".tx")],open=all.some(d=>!d.open);all.forEach(d=>{d.open=open;open?(opened.add(d.dataset.id),fill(d)):opened.delete(d.dataset.id)});e.target.textContent=open?"Alle zuklappen":"Alle aufklappen"};
  if($("be"))$("be").onclick=()=>accountDialog(a);
  $("bx").onclick=exportCSV;$("bp").onclick=printView;
  content();
 }
-function go(id){cur=id;view="list";q="";opened.clear();openDrill.clear();say("");render()}
+function go(id){cur=id;view="list";q="";onlyMissing=false;opened.clear();openDrill.clear();say("");render()}
 function content(){
  const F=filtered(),el=$("content"),atm=F.period.filter(isATM);
  rowsNow=new Map(F.period.map(t=>[t.id,t]));drill=new Map();
@@ -634,6 +636,16 @@ function catTable(l){
 function tagTable(l){
  return`<div class="card"><h2>Auswertung nach Tags</h2>${tableHead("Tag")}${groupBy(l,tagKey).map(([g,gl])=>node("g|"+g,cells(g,gl),"trow",gl)).join("")}<p class="mut">Buchungen mit mehreren Tags zählen bei jedem Tag.</p></div>`;
 }
+function accTable(l){
+ const m=new Map(),get=n=>m.get(n)??m.set(n,{S:[],H:[]}).get(n);
+ for(const t of l){const k=konten(t);get(k.soll||"").S.push(t);get(k.haben||"").H.push(t)}
+ const total=x=>x.reduce((s,t)=>s+Math.abs(t.amount),0),all=total(l);
+ const row=(name,s,h)=>`<span>${esc(name)}</span><span>${eur(s)}</span><span>${eur(h)}</span><span>${eur(s-h)}</span>`;
+ const side=(n,key,label,x)=>x.length?node("k|"+n+"|"+key,row(`${label} (${x.length})`,key==="S"?total(x):0,key==="H"?total(x):0),"trow",x):"";
+ return`<div class="card"><h2>Auswertung nach Soll- und Habenkonto</h2><div class="trow mut"><span>Konto SKR 49</span><span>Soll</span><span>Haben</span><span>Saldo S − H</span></div>
+ ${[...m].sort((a,b)=>a[0].localeCompare(b[0])).map(([n,o])=>node("k|"+n,row(n?(n+" "+SKRname(n)).trim():"Ohne Konto",total(o.S),total(o.H)),"trow",[],side(n,"S","Im Soll",o.S)+side(n,"H","Im Haben",o.H))).join("")}
+ <div class="trow total">${row("Summe",all,all)}</div></div>`;
+}
 function bars(l,sign){
  const list=l.filter(t=>Math.sign(t.amount)===sign),total=x=>x.reduce((s,t)=>s+Math.abs(t.amount),0),sum=total(list),color=sign>0?"--c-in":"--c-out";
  const sorted=(x,f)=>groupBy(x,f).sort((a,b)=>total(b[1])-total(a[1])),top=Math.max(1,...sorted(list,catKey).map(x=>total(x[1])));
@@ -645,8 +657,10 @@ function wireDrill(el){
  el.querySelectorAll(".dr").forEach(d=>{d.ontoggle=()=>{if(d.open){openDrill.add(d.dataset.k);show(d)}else openDrill.delete(d.dataset.k)};
   if(openDrill.has(d.dataset.k)){d.open=true;show(d)}});
 }
+const noText=t=>!(t.longtext||"").trim();
+const headline=t=>(t.longtext||"").replace(/^\s*Belegnummer\s*\d{4}-\d\d-\d{3}\s*/i,"").replace(/\s+/g," ").trim()||t.buchtext||t.party||t.kind||t.text;
 const txHTML=(t,withYear)=>`<details class="tx" data-id="${t.id}"><summary><span class="mut">${t.date.slice(8)}.${t.date.slice(5,7)}.${withYear?t.date.slice(2,4):""}</span>
- <span class="t"><b>${esc(t.buchtext||t.party||t.kind||t.text)}</b><span class="mut">${esc([cur==="all"||cur==="home"?acc(t.acc).name:"",t.cat?t.cat+(t.sub?" / "+t.sub:""):"",...(t.tags||[]).map(g=>"#"+g),t.buchtext?t.party:t.purpose||t.kind].filter(Boolean).join(" · "))}</span></span>
+ <span class="t"><b>${esc(headline(t))}</b><span class="mut">${noText(t)?`<em class="miss">⚠ Text fehlt</em>`:""}${esc([cur==="all"||cur==="home"?acc(t.acc).name:"",t.cat?t.cat+(t.sub?" / "+t.sub:""):"",...(t.tags||[]).map(g=>"#"+g),t.buchtext?t.party:t.purpose||t.kind].filter(Boolean).join(" · "))}</span></span>
  <span class="a"><b class="${t.amount<0?"out":"in"}">${t.amount>0?"+":""}${eur(t.amount)}</b><span class="mut">${eur(t.bal)}</span></span></summary><div class="body"></div></details>`;
 /* Buchung in drei Bereichen */
 function fill(d){
