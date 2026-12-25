@@ -10,7 +10,7 @@
 :root[data-theme=dark]{--bg:#131715;--card:#1d2320;--ink:#e6ebe8;--mut:#9aa59f;--line:#313935;--acc:#5cc29a;--on:#0d1a14;--in:#6fd09e;--out:#ff8a7d;--warn:#453a17;--c-in:#3987e5;--c-out:#e66767}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif}
 main{max-width:1000px;margin:auto;padding:10px}h1{font-size:1.15rem;margin:0}h2{font-size:.95rem;margin:0 0 8px}
-button,input,select,.btn{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px 10px;max-width:100%}
+textarea,button,input,select,.btn{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px 10px;max-width:100%}
 button,.btn,summary{cursor:pointer}button.p,.btn.p{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.mut{color:var(--mut);font-size:.82rem}
 header{display:flex;justify-content:space-between;align-items:center}
@@ -51,9 +51,9 @@ dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);bord
 <main>
 <header><h1>Kassenbuch</h1>
 <details class="menu"><summary class="btn" aria-label="Menü">☰ Menü</summary><div>
-<button id="bAcc">+ Konto</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
+<button id="bAcc">+ Konto</button><button id="bBook">Altes Kassenbuch importieren</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
 </div></details>
-<input type="file" id="fPlan" accept=".csv,.txt" hidden><input type="file" id="fRestore" accept=".json" hidden></header>
+<input type="file" id="fBook" accept=".csv,.txt" hidden><input type="file" id="fPlan" accept=".csv,.txt" hidden><input type="file" id="fRestore" accept=".json" hidden></header>
 <div id="msg" role="status"></div>
 <nav id="tabs"></nav>
 <div id="view"></div>
@@ -176,6 +176,7 @@ function matchRows(accId,list){
   list.forEach((t,i)=>{if(res[i])return;const k=key(t),o=k===null?null:m.get(k)?.shift();if(o){res[i]=o;used.add(o)}})};
  pass(t=>t.date+"|"+t.amount+"|"+(t.raw??t.text));
  pass(t=>t.saldo==null?null:t.date+"|"+t.amount+"|"+t.saldo);
+ pairUp(list,db.tx.filter(t=>t.acc===accId&&t.src==="book"),res,used);
  return res;
 }
 /* mode: add = nur ergänzen, bank = Bankdaten ersetzen, all = zusätzlich eigene Eingaben zurücksetzen */
@@ -186,7 +187,8 @@ function importRows(accId,list,mode){
   const o=found[i];
   if(!o){db.tx.push({id:uid(),acc:accId,date:t.date,amount:t.amount,text:t.text,raw:t.text,cat:"",sub:"",beleg:"",src:"csv",seq:stamp+i,...data});n++;return}
   dup++;const before=JSON.stringify(o);
-  if(mode==="add"){for(const[k,v]of Object.entries(data))if(k!=="extra"&&(o[k]==null||o[k]===""))o[k]=v;o.extra={...t.extra,...o.extra}}
+  if(o.src==="book"){Object.assign(o,data,{date:t.date,text:t.text,raw:t.text,src:"csv",seq:stamp+i})}
+  else if(mode==="add"){for(const[k,v]of Object.entries(data))if(k!=="extra"&&(o[k]==null||o[k]===""))o[k]=v;o.extra={...t.extra,...o.extra}}
   else{Object.assign(o,data,{text:t.text,raw:t.text});
    if(mode==="all"){o.cat=o.link?"Umbuchung":"";o.sub=o.beleg="";delete o.note;delete o.soll;delete o.haben}}
   o.seq??=stamp+i;
@@ -227,6 +229,7 @@ function accountDialog(a){
   db.accounts=db.accounts.filter(x=>x.id!==a.id);db.tx=db.tx.filter(t=>t.acc!==a.id);delete db.maps[a.id];cur="home";save();dlg.close();render()};
 }
 function importDialog(a,text){
+ if(text.split(/\n(?=Datum)/).length>1&&parseCSV(text,sepOf(text)).some(bookHead)){openBook(text);return}
  let sep=sepOf(text),rows=parseCSV(text,sep),hi=headerRow(rows);
  if(!rows.length){say("Die Datei ist leer.");return}
  let map=guess(rows[hi]),flip=false;
@@ -292,11 +295,11 @@ function filtered(){
  const inc=real.reduce((s,t)=>s+Math.max(t.amount,0),0),out=real.reduce((s,t)=>s+Math.min(t.amount,0),0);
  const end=start+period.reduce((s,t)=>s+t.amount,0);
  const n=q.toLowerCase();
- return{start,end,inc,out,real,period,rows:period.filter(t=>!n||[t.text,t.cat,t.sub,t.beleg,t.note,t.kind,t.iban,dDE(t.date),dec(Math.abs(t.amount)),konten(t).soll,konten(t).haben].join(" ").toLowerCase().includes(n))};
+ return{start,end,inc,out,real,period,rows:period.filter(t=>!n||[t.text,t.buchtext,t.longtext,t.event,t.party,t.cat,t.sub,t.beleg,t.note,t.kind,t.iban,dDE(t.date),dec(Math.abs(t.amount)),konten(t).soll,konten(t).haben].join(" ").toLowerCase().includes(n))};
 }
 const title=()=>isAll()?"Alle Konten":acc(cur).name;
 const periodName=()=>!fYear?"Gesamter Zeitraum":(fMonth?fMonth+"/":"")+fYear;
-const isATM=t=>t.amount<0&&acc(t.acc).type==="bank"&&!t.link&&/geldautomat|bargeld|auszahlung|\batm\b|ga nr/i.test(t.text);
+const isATM=t=>t.amount<0&&acc(t.acc).type==="bank"&&!t.link&&!t.bookKey&&/geldautomat|bargeld|auszahlung|\batm\b|ga nr/i.test(t.text);
 function toCash(t){
  const id=uid();
  db.tx.push({id,acc:"kasse",date:t.date,amount:-t.amount,text:(t.amount<0?"Abhebung von ":"Einzahlung auf ")+acc(t.acc).name,cat:"Umbuchung",beleg:t.beleg,link:t.id,src:"link",seq:Date.now()*1000});
@@ -307,7 +310,7 @@ function lists(){
  const opt=l=>[...new Set(l.filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join("");
  $("cats").innerHTML=opt(["Umbuchung","Zinsen","Steuern","Sparen","Urlaub","Büro","Miete","Material",...db.tx.map(t=>t.cat)]);
  $("subs").innerHTML=opt(db.tx.map(t=>t.sub));
- $("skr").innerHTML=Object.entries({...SKR,...db.plan}).sort().map(([n,l])=>`<option value="${esc(n)}">${esc(n+" "+l)}</option>`).join("");
+ $("skr").innerHTML=Object.entries({...Object.fromEntries(db.tx.flatMap(t=>[t.soll,t.haben]).filter(Boolean).map(n=>[n,""])),...SKR,...db.plan}).sort().map(([n,l])=>`<option value="${esc(n)}">${esc(n+" "+l)}</option>`).join("");
 }
 
 /* ---------- Diagramme ---------- */
@@ -392,7 +395,7 @@ function render(){
    <label>Kategorie<input id="cc" list="cats"></label>
    <label>Unterkategorie<input id="cu" list="subs"></label>
    <label>Gegenkonto SKR 49<input id="cg" list="skr"></label>
-   <label>Beleg-Nr.<input id="cn"></label></div><div class="row"><button class="p">Buchen</button></div></form></details><div class="row"><button id="be">Konto bearbeiten</button></div>`;
+   <label>Beleg-Nr.<input id="cn"></label><label>Veranstaltung<input id="cv"></label></div><div class="row"><button class="p">Buchen</button></div></form></details><div class="row"><button id="be">Konto bearbeiten</button></div>`;
  }
  h+=`<div class="row"><select id="sy" aria-label="Jahr"><option value="">Alle Jahre</option>${years.map(y=>`<option ${y===fYear?"selected":""}>${y}</option>`).join("")}</select>
  <select id="sm" aria-label="Monat" ${fYear?"":"disabled"}><option value="">Alle Monate</option>${MON.map((n,i)=>{const m=String(i+1).padStart(2,"0");return`<option value="${m}" ${m===fMonth?"selected":""}>${n}</option>`}).join("")}</select>
@@ -405,7 +408,7 @@ function render(){
  if($("fcsv"))$("fcsv").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(f){say("");importDialog(a,decode(await f.arrayBuffer()).replace(/^\uFEFF/,""))}};
  if($("cf"))$("cf").onsubmit=e=>{e.preventDefault();const v=money($("cb").value);
   if(!v){say("Bitte einen Betrag größer als 0 eingeben.");return}
-  const d=$("cd").value,g=$("cg").value.trim();db.tx.push({id:uid(),acc:"kasse",date:d,amount:Math.abs(v)*+$("ck").value,text:$("ct").value.trim(),cat:$("cc").value.trim(),sub:$("cu").value.trim(),beleg:$("cn").value.trim(),src:"man",seq:Date.now()*1000,...(g?{[$("ck").value==="1"?"haben":"soll"]:g}:{})});
+  const d=$("cd").value,g=$("cg").value.trim();db.tx.push({id:uid(),acc:"kasse",date:d,amount:Math.abs(v)*+$("ck").value,text:$("ct").value.trim(),cat:$("cc").value.trim(),sub:$("cu").value.trim(),beleg:$("cn").value.trim(),event:$("cv").value.trim(),src:"man",seq:Date.now()*1000,...(g?{[$("ck").value==="1"?"haben":"soll"]:g}:{})});
   if(fYear&&!d.startsWith(fYear+(fMonth?"-"+fMonth:"")))fYear=fMonth="";q="";say("Gebucht.");save();render()};
  $("sy").onchange=e=>{fYear=e.target.value;fMonth="";render()};
  $("sm").onchange=e=>{fMonth=e.target.value;render()};
@@ -426,7 +429,7 @@ function content(){
  for(const[m,l]of Object.entries(groups)){
   const s=l.reduce((n,t)=>n+t.amount,0);
   h+=`<div class="month"><span>${MON[+m.slice(5)-1]} ${m.slice(0,4)}</span><span>${l.length} Buchungen · ${s>0?"+":""}${eur(s)}</span></div><div class="list">${l.map(t=>`<details class="tx" data-id="${t.id}"><summary><span class="mut">${t.date.slice(8)}.${t.date.slice(5,7)}.</span>
-   <span class="t"><b>${esc(t.party||t.kind||t.text)}</b><span class="mut">${esc([cur==="all"?acc(t.acc).name:"",t.cat?t.cat+(t.sub?" / "+t.sub:""):"",t.purpose||t.kind].filter(Boolean).join(" · "))}</span></span>
+   <span class="t"><b>${esc(t.buchtext||t.party||t.kind||t.text)}</b><span class="mut">${esc([cur==="all"?acc(t.acc).name:"",t.cat?t.cat+(t.sub?" / "+t.sub:""):"",t.buchtext?t.party:t.purpose||t.kind].filter(Boolean).join(" · "))}</span></span>
    <span class="a"><b class="${t.amount<0?"out":"in"}">${t.amount>0?"+":""}${eur(t.amount)}</b><span class="mut">${eur(t.bal)}</span></span></summary><div class="body"></div></details>`).join("")}</div>`}
  if(!F.rows.length)h+=`<p class="mut">Keine Buchungen.</p>`;
  el.innerHTML=h;rowsNow=new Map(F.rows.map(t=>[t.id,t]));
@@ -441,13 +444,13 @@ function fill(d){
  const t=db.tx.find(x=>x.id===d.dataset.id),r=rowsNow.get(t.id),k=konten(t);
  const info={"Nr.":r.nr,Konto:acc(t.acc).name,Buchungstag:dDE(t.date),Betrag:eur(t.amount),"Bestand danach":eur(r.bal),...(t.extra||{Buchungstext:t.text})};
  box.innerHTML=`<dl class="info">${Object.entries(info).map(([n,v])=>`<dt>${esc(n)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
- <form><div class="grid">${[["beleg","Beleg-Nr.",t.beleg,""],["cat","Kategorie",t.cat,"cats"],["sub","Unterkategorie",t.sub,"subs"],["soll","Sollkonto SKR 49",k.soll,"skr"],["haben","Habenkonto SKR 49",k.haben,"skr"],["note","Notiz",t.note,""]].map(([f,l,v,list])=>`<label>${l}<input name="${f}" value="${esc(v)}" ${list?`list="${list}"`:""}></label>`).join("")}</div>
+ <form><div class="grid">${[["beleg","Beleg-Nr.",t.beleg,""],["cat","Kategorie",t.cat,"cats"],["sub","Unterkategorie",t.sub,"subs"],["soll","Sollkonto SKR 49",k.soll,"skr"],["haben","Habenkonto SKR 49",k.haben,"skr"],["note","Notiz",t.note,""],...BOOKF.map(([f,l])=>[f,l,t[f],""])].map(([f,l,v,list])=>f==="longtext"?`<label style="grid-column:1/-1">${l}<textarea name="${f}" rows="3">${esc(v)}</textarea></label>`:`<label>${l}<input name="${f}" value="${esc(v)}" ${list?`list="${list}"`:""}></label>`).join("")}</div>
  ${t.party?`<label class="ck"><input type="checkbox" name="sim"> Kategorie und Konten auch für gleiche Buchungen ohne Kategorie</label>`:""}
  <div class="row"><button class="p">Speichern</button>${acc(t.acc).type==="bank"&&!t.link?`<button type="button" data-c title="Nur bei Abhebung oder Bareinzahlung">→ Kasse</button>`:""}<button type="button" data-x>Löschen</button></div></form>`;
  const form=box.querySelector("form");
  form.onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(form));
   const sim=f.sim?db.tx.filter(x=>x!==t&&x.acc===t.acc&&!x.cat&&x.party===t.party&&x.kind===t.kind&&Math.sign(x.amount)===Math.sign(t.amount)):[];
-  for(const n of["beleg","note","cat","sub"])t[n]=f[n].trim();
+  for(const n of["beleg","note","cat","sub",...BOOKF.map(x=>x[0])])t[n]=f[n].trim();
   for(const n of["soll","haben"]){const v=f[n].trim();if(v!==k[n])t[n]=v}
   for(const x of sim){x.cat=t.cat;x.sub=t.sub;for(const n of["soll","haben"])if(t[n]!==undefined)x[n]=t[n]}
   save();say(sim.length?`Gespeichert, auch für ${sim.length} weitere Buchungen.`:"Gespeichert.");lists();content()};
@@ -466,6 +469,111 @@ $("fPlan").onchange=async e=>{
  db.plan={...db.plan,...plan};save();lists();say(`${Object.keys(plan).length} Konten geladen.`);
 };
 
+/* ---------- Altes Kassenbuch (Excel als CSV) ---------- */
+const BOOKF=[["buchtext","Buchungstext"],["longtext","Text (ausführlich)"],["belegDate","Beleg-Datum"],["event","Veranstaltung"],["dept","Abteilung"],["taxArea","St.-Bereiche"],["taxCode","Steuercode"],["mark1","Prüfvermerk 1"],["mark2","Prüfvermerk 2"]];
+const nr4=s=>{s=String(s||"").trim();return /^\d{3}$/.test(s)?"0"+s:s};
+const norm=s=>String(s||"").toLowerCase().replace(/[\s\-]/g,"");
+const bookHead=r=>{const h=r.map(norm);return h.includes("datum")&&h.includes("kontosoll")&&h.some(x=>x.startsWith("eingang"))};
+function parseBook(rows){
+ const hi=rows.findIndex(bookHead);if(hi<0)return null;
+ const h=rows[hi].map(norm),col=n=>h.indexOf(n);
+ const accs=h.map((x,i)=>({x,i})).filter(o=>o.x.startsWith("eingang")).map(o=>{const key=o.x.slice(7),label=rows[hi][o.i].replace(/eingang/i,"").replace(/\s+/g," ").trim();
+  return{name:label,in:o.i,out:col("ausgang"+key),saldo:col("saldo"+key),open:null,end:null,run:0,drift:0,issues:[],nrs:{},count:0}});
+ const C={cat:col("kategorie"),sub:col("unterkategorie"),longtext:col("text"),soll:col("kontosoll"),haben:col("kontohaben"),buchtext:col("buchtext"),beleg:col("belegnr."),belegDate:col("belegdatum"),taxCode:col("steuercode"),taxArea:col("st.bereiche"),dept:col("abteilung"),event:col("veranstaltung")};
+ if(C.event>=0){if(!rows[hi][C.event+1]?.trim())C.mark1=C.event+1;if(!rows[hi][C.event+2]?.trim())C.mark2=C.event+2}
+ const entries=[];let zero=0;
+ for(const r of rows.slice(hi+1)){
+  if(r[0]?.trim()==="Vortrag"){for(const a of accs)if(a.open===null&&a.saldo>=0){a.open=money(r[a.saldo])??0;a.run=a.open}continue}
+  const d=date(r[0]);if(!d)continue;
+  const g=k=>C[k]>=0?(r[C[k]]??"").trim():"";
+  let any=false;
+  for(const a of accs){
+   const v=Math.abs(money(r[a.in])||0)-Math.abs(money(r[a.out])||0);
+   if(v){any=true;a.run+=v;a.count++;
+    const own=nr4(v>0?g("soll"):g("haben"));if(own)a.nrs[own]=(a.nrs[own]||0)+1;
+    const e={a,date:d,amount:v,cat:g("cat"),sub:g("sub"),soll:nr4(g("soll")),haben:nr4(g("haben"))};
+    for(const[k]of BOOKF)e[k]=g(k);e.beleg=g("beleg");
+    e.belegDate=date(e.belegDate)||e.belegDate;
+    for(const k of["mark1","mark2"])e[k]=e[k]==="ü"?"✓":e[k]==="x"?"✗":e[k];
+    e.buchtext=(e.buchtext||e.longtext).replace(/\s+/g," ");
+    entries.push(e)}
+   // Saldo der Datei gegen die Summe der Buchungen prüfen
+   const s=a.saldo>=0?money(r[a.saldo]):null;
+   if(s!==null){a.end=s;const drift=s-a.run;if(drift!==a.drift){a.issues.push({date:d,diff:drift-a.drift});a.drift=drift}}
+  }
+  if(!any&&(g("buchtext")||g("longtext")))zero++;
+ }
+ for(const a of accs){a.open??=0;a.nr=Object.entries(a.nrs).sort((x,y)=>y[1]-x[1])[0]?.[0]||""}
+ return{accs,entries,zero};
+}
+const days=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
+const words=s=>new Set(String(s).toLowerCase().match(/[a-zäöüß]{3,}/g)||[]);
+const score=(a,b)=>{const w=words(b);return[...words(a)].filter(x=>w.has(x)).length};
+/* Paare aus Buchungen mit gleichem Betrag, höchstens 5 Tage auseinander; beste zuerst */
+function pairUp(list,olds,res,used){
+ const c=[];
+ list.forEach((t,i)=>{if(!res[i])for(const o of olds)if(!used.has(o)&&o.amount===t.amount&&days(o.date,t.date)<=5)c.push([days(o.date,t.date),-score(t.text??t.buchtext,[o.text,o.buchtext,o.party,o.purpose].join(" ")),i,o])});
+ c.sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]);
+ for(const[,,i,o]of c)if(!res[i]&&!used.has(o)){res[i]=o;used.add(o)}
+}
+const bookKey=e=>[e.date,e.amount,e.beleg,e.buchtext].join("|");
+function matchBook(accId,list){
+ const olds=db.tx.filter(t=>t.acc===accId),res=list.map(()=>null),used=new Set(),m=new Map();
+ for(const t of olds)if(t.bookKey)(m.get(t.bookKey)??m.set(t.bookKey,[]).get(t.bookKey)).push(t);
+ list.forEach((e,i)=>{const o=m.get(bookKey(e))?.shift();if(o){res[i]=o;used.add(o)}});
+ pairUp(list,olds.filter(t=>!t.bookKey),res,used);
+ return res;
+}
+function applyBook(o,e,overwrite){
+ for(const k of["cat","sub","beleg","soll","haben",...BOOKF.map(f=>f[0])])if(e[k]&&(overwrite||o[k]===undefined||o[k]===""))o[k]=e[k];
+ o.bookKey=bookKey(e);
+}
+function bookDialog(B){
+ const guessAcc=a=>{if(/kasse/i.test(a.name))return"kasse";const digits=a.name.match(/\d{3,}/)?.[0];
+  return db.accounts.find(x=>x.type==="bank"&&(x.name===a.name||(digits&&(x.name.includes(digits)||(x.iban||"").endsWith(digits)))||(a.nr&&x.skr===a.nr)))?.id||"new"};
+ const sel=B.accs.map(guessAcc);
+ function draw(){
+  let old=0,neu=0;B.accs.forEach((a,i)=>{const l=B.entries.filter(e=>e.a===a);if(sel[i]==="skip")return;const f=sel[i]==="new"?0:matchBook(sel[i],l).filter(Boolean).length;old+=f;neu+=l.length-f});
+  const issues=B.accs.flatMap(a=>a.issues.map(x=>`${a.name}: ab ${dDE(x.date)} weicht der Saldo der Datei um ${eur(x.diff)} von den Buchungen ab.`));
+  open(`<h2>Altes Kassenbuch übernehmen</h2><p class="mut">${B.entries.length} Buchungen gefunden${B.zero?`, ${B.zero} Zeilen ohne Betrag werden übersprungen`:""}.</p>
+  <div class="grid">${B.accs.map((a,i)=>`<label>${esc(a.name)} (${a.count} Buchungen, SKR ${esc(a.nr||"–")})<select data-a="${i}"><option value="new" ${sel[i]==="new"?"selected":""}>Neues Konto anlegen</option>${db.accounts.map(x=>`<option value="${x.id}" ${sel[i]===x.id?"selected":""}>${esc(x.name)}</option>`).join("")}<option value="skip" ${sel[i]==="skip"?"selected":""}>Nicht übernehmen</option></select></label>`).join("")}</div>
+  <label class="ck"><input type="checkbox" id="bop" checked> Anfangsbestände aus dem Vortrag übernehmen (${B.accs.map(a=>esc(a.name)+" "+eur(a.open)).join(", ")})</label>
+  <p><b>${neu}</b> Buchungen werden neu angelegt, <b>${old}</b> vorhandene werden ergänzt.</p>
+  ${old?`<div class="warn">Was soll bei vorhandenen Buchungen passieren?<label class="ck"><input type="radio" name="bm" value="add" checked> Nur leere Felder ergänzen</label><label class="ck"><input type="radio" name="bm" value="over"> Kategorien, Konten und Texte überschreiben</label></div>`:""}
+  ${issues.length?`<div class="warn">⚠ Bitte prüfen:<br>${issues.map(esc).join("<br>")}</div>`:""}
+  <div class="row"><button class="p" id="bgo">Übernehmen</button><button data-close>Abbrechen</button></div>`);
+  dlg.querySelectorAll("[data-a]").forEach(s=>s.onchange=()=>{sel[s.dataset.a]=s.value;draw()});
+  $("bgo").onclick=()=>{
+   const ids=sel.filter(x=>x!=="new"&&x!=="skip");
+   if(new Set(ids).size!==ids.length){say("");alertBox("Jedes Konto darf nur einmal gewählt werden.");return}
+   const over=dlg.querySelector("[name=bm]:checked")?.value==="over",takeOpen=$("bop").checked,stamp=Date.now()*1000;
+   let n=0,up=0,k=0;const report=[];
+   B.accs.forEach((a,i)=>{
+    if(sel[i]==="skip")return;
+    let target=sel[i]==="new"?null:acc(sel[i]);
+    if(!target){target={id:uid(),name:a.name,type:"bank",open:0};db.accounts.push(target)}
+    if(a.nr)target.skr=a.nr;
+    const l=B.entries.filter(e=>e.a===a),found=matchBook(target.id,l);
+    const first=db.tx.filter(t=>t.acc===target.id).map(t=>t.date).sort()[0];
+    if(takeOpen&&(!first||(l[0]&&first>=l.map(e=>e.date).sort()[0])))target.open=a.open;
+    l.forEach((e,j)=>{let o=found[j];
+     if(o)up++;else{o={id:uid(),acc:target.id,date:e.date,amount:e.amount,text:e.buchtext,raw:e.buchtext,cat:"",sub:"",beleg:"",src:"book",seq:stamp+k++};db.tx.push(o);n++}
+     applyBook(o,e,over)});
+    if(a.end!==null)report.push(`${target.name}: ${eur(balanceOf(target.id))}${balanceOf(target.id)===a.end?" ✓":" (Datei: "+eur(a.end)+")"}`);
+   });
+   cur="home";fYear=fMonth=q="";save();dlg.close();render();say(`${n} Buchungen angelegt, ${up} ergänzt. Stände: ${report.join(" · ")}`)};
+ }
+ draw();
+}
+function alertBox(t){const p=document.createElement("div");p.className="warn";p.textContent=t;dlg.prepend(p)}
+function openBook(text){
+ const B=parseBook(parseCSV(text,sepOf(text)));
+ if(!B||!B.entries.length){say("In der Datei wurde kein Kassenbuch erkannt.");return}
+ bookDialog(B);
+}
+$("bBook").onclick=()=>$("fBook").click();
+$("fBook").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(f){say("");openBook(decode(await f.arrayBuffer()).replace(/^\uFEFF/,""))}};
+
 /* ---------- Export ---------- */
 async function saveFile(filename,data,type){
  if(window.claude?.use){
@@ -480,11 +588,11 @@ function exportCSV(){
  const F=filtered();
  const cell=s=>{s=String(s);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
  const extraCols=[...new Set(F.period.flatMap(t=>Object.keys(t.extra||{})))];
- const head=["Nr","Datum","Valuta","Konto","Beleg","Buchungstext","Kategorie","Unterkategorie","Sollkonto","Habenkonto","Einnahme","Ausgabe","Bestand","Notiz"];
+ const head=["Nr","Datum","Valuta","Konto","Beleg","Buchungstext","Kategorie","Unterkategorie","Sollkonto","Habenkonto","Einnahme","Ausgabe","Bestand","Notiz",...BOOKF.map(f=>f[1])];
  const raw=v=>/^-?[\d.]+(,\d+)?$/.test(v)?v:cell(v);
  const lines=[[...head,...extraCols.map(c=>cell("Bank: "+c))].join(";"),
-  ["","","",cell(title()),"",cell("Anfangsbestand"),"","","","","","",dec(F.start),""].join(";"),
-  ...F.period.map(t=>[t.nr,dDE(t.date),t.valuta?dDE(t.valuta):"",cell(acc(t.acc).name),cell(t.beleg),cell(t.text),cell(t.cat),cell(t.sub||""),cell(konten(t).soll),cell(konten(t).haben),t.amount>=0?dec(t.amount):"",t.amount<0?dec(-t.amount):"",dec(t.bal),cell(t.note||""),...extraCols.map(c=>raw(t.extra?.[c]??""))].join(";"))];
+  ["","","",cell(title()),"",cell("Anfangsbestand"),"","","","","","",dec(F.start),"",...BOOKF.map(()=>"")].join(";"),
+  ...F.period.map(t=>[t.nr,dDE(t.date),t.valuta?dDE(t.valuta):"",cell(acc(t.acc).name),cell(t.beleg),cell(t.text),cell(t.cat),cell(t.sub||""),cell(konten(t).soll),cell(konten(t).haben),t.amount>=0?dec(t.amount):"",t.amount<0?dec(-t.amount):"",dec(t.bal),cell(t.note||""),...BOOKF.map(f=>cell(t[f[0]]||"")),...extraCols.map(c=>raw(t.extra?.[c]??""))].join(";"))];
  saveFile(`Kassenbuch_${slug()}.csv`,"\uFEFF"+lines.join("\r\n"),"text/csv");
 }
 function printView(){
@@ -494,7 +602,7 @@ function printView(){
 <h2>Kassenbuch – ${esc(title())}</h2><p>${cur!=="all"&&acc(cur).iban?esc([acc(cur).bank,acc(cur).iban].filter(Boolean).join(" · "))+"<br>":""}${periodName()} · erstellt am ${dDE(today())}</p>
 <table><thead><tr><th>Nr.</th><th>Datum</th><th>Beleg</th><th>Buchungstext</th><th>Kategorie</th><th>Soll</th><th>Haben</th><th class="n">Einnahme</th><th class="n">Ausgabe</th><th class="n">Bestand</th></tr></thead><tbody>
 <tr><td colspan="9">Anfangsbestand</td><td class="n">${eur(F.start)}</td></tr>
-${F.period.map(t=>`<tr><td>${t.nr}</td><td>${dDE(t.date)}</td><td>${esc(t.beleg)}</td><td>${cur==="all"?esc(acc(t.acc).name)+": ":""}${esc(t.text)}${t.kind?"<br><small>"+esc(t.kind)+(t.iban?" · "+esc(t.iban):"")+"</small>":""}</td><td>${esc([t.cat,t.sub].filter(Boolean).join(" / "))}</td><td>${esc(konten(t).soll)}</td><td>${esc(konten(t).haben)}</td><td class="n">${t.amount>=0?eur(t.amount):""}</td><td class="n">${t.amount<0?eur(-t.amount):""}</td><td class="n">${eur(t.bal)}</td></tr>`).join("")}
+${F.period.map(t=>`<tr><td>${t.nr}</td><td>${dDE(t.date)}</td><td>${esc(t.beleg)}</td><td>${cur==="all"?esc(acc(t.acc).name)+": ":""}${esc(t.buchtext||t.text)}${t.kind?"<br><small>"+esc(t.kind)+(t.iban?" · "+esc(t.iban):"")+"</small>":""}</td><td>${esc([t.cat,t.sub].filter(Boolean).join(" / "))}</td><td>${esc(konten(t).soll)}</td><td>${esc(konten(t).haben)}</td><td class="n">${t.amount>=0?eur(t.amount):""}</td><td class="n">${t.amount<0?eur(-t.amount):""}</td><td class="n">${eur(t.bal)}</td></tr>`).join("")}
 <tr><th colspan="7">Summe / Endbestand</th><th class="n">${eur(F.inc)}</th><th class="n">${eur(Math.abs(F.out))}</th><th class="n">${eur(F.end)}</th></tr></tbody></table>
 <p style="margin-top:40px">Datum, Unterschrift: ______________________</p></html>`;
  saveFile(`Kassenbuch_${slug()}.html`,html,"text/html");
