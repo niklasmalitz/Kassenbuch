@@ -63,7 +63,7 @@ label.sug{flex-direction:row;gap:8px;align-items:flex-start;padding:8px 0;border
 </head>
 <body>
 <main>
-<header><h1>Kassenbuch <span class="mut">Version 14 · 26.12.2026</span></h1>
+<header><h1>Kassenbuch <span class="mut">Version 15 · 26.12.2026</span></h1>
 <button id="undo" hidden style="margin-left:auto;margin-right:6px"></button><details class="menu"><summary class="btn" aria-label="Menü">☰ Menü</summary><div>
 <button id="bAcc">+ Konto</button><button id="bMaster">Stammdaten</button><button id="bBook">Altes Kassenbuch importieren</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
 </div></details>
@@ -899,8 +899,11 @@ $("undo").onclick=e=>{
 
 /* ---------- Kassensturz ---------- */
 const DENOM=[50000,20000,10000,5000,2000,1000,500,200,100,50,20,10,5,2,1];
-let count={acc:"kasse",date:"",n:{},who:"",note:""};
-const countSum=n=>DENOM.reduce((s,d)=>s+d*(n[d]||0),0);
+/* Münzen je Rolle (übliche Euro-Rollen), Schlüssel = Münzwert in Cent */
+const ROLL={200:25,100:25,50:40,20:40,10:40,5:50,2:50,1:50};
+const ROLLS=DENOM.filter(d=>ROLL[d]);
+let count={acc:"kasse",date:"",n:{},r:{},who:"",note:""};
+const countSum=(n,r={})=>DENOM.reduce((s,d)=>s+d*((n[d]||0)+(r[d]||0)*(ROLL[d]||0)),0);
 const bookAt=(id,date)=>acc(id).open+db.tx.filter(t=>t.acc===id&&t.date<=date).reduce((s,t)=>s+t.amount,0);
 const diffText=d=>d===0?"✓ Kasse stimmt":d>0?`Überschuss ${eur(d)}`:`Fehlbetrag ${eur(-d)}`;
 function countView(){
@@ -908,7 +911,8 @@ function countView(){
  const cash=db.accounts.filter(a=>a.type==="cash");
  return`<div class="card"><h2>Kassensturz</h2><div class="grid"><label>Kasse<select id="ka">${cash.map(a=>`<option value="${a.id}" ${a.id===count.acc?"selected":""}>${esc(a.name)}</option>`).join("")}</select></label>
  <label>Stichtag<input type="date" id="kd" value="${count.date}"></label></div>
- <p class="mut">Anzahl der Scheine und Münzen eintragen.</p><div class="denom">${DENOM.map(d=>`<label><span>${eur(d)}</span><input type="number" min="0" step="1" inputmode="numeric" data-d="${d}" value="${count.n[d]||""}"></label>`).join("")}</div>
+ <p class="mut">Anzahl der Scheine und losen Münzen eintragen.</p><div class="denom">${DENOM.map(d=>`<label><span>${eur(d)}</span><input type="number" min="0" step="1" inputmode="numeric" data-d="${d}" value="${count.n[d]||""}"></label>`).join("")}</div>
+ <h3>Münzrollen</h3><p class="mut">Anzahl der vollen Rollen.</p><div class="denom">${ROLLS.map(d=>`<label><span>${eur(d)}<br><span class="mut">${ROLL[d]} Stk. = ${eur(d*ROLL[d])}</span></span><input type="number" min="0" step="1" inputmode="numeric" data-ro="${d}" value="${count.r[d]||""}"></label>`).join("")}</div>
  <div class="stats"><div>Gezählt<b id="kz"></b></div><div>Laut Kassenbuch<b id="kb"></b></div><div>Ergebnis<b id="kr"></b></div></div>
  <div class="grid"><label>Gezählt von<input id="kw" value="${esc(count.who)}"></label><label>Bemerkung<input id="kn" value="${esc(count.note)}"></label></div>
  <div class="row"><button class="p" id="ksave">Protokoll speichern</button><button id="kbook" hidden>Differenz buchen</button></div></div>
@@ -918,24 +922,25 @@ function protocol(c){
  saveFile(`Kassensturz_${c.date}.html`,`<!DOCTYPE html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kassensturz</title>
 <style>body{font:11pt sans-serif;color:#000;background:#fff;max-width:170mm;margin:auto;padding:10px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #999;padding:3px 5px;text-align:right}th:first-child,td:first-child{text-align:left}.sig{display:flex;gap:20px;margin-top:50px}.sig div{flex:1;border-top:1px solid #000;font-size:9pt}</style>
 <h2>Kassensturz ${esc(db.org||"")}</h2><p>${esc(c.name)} · Stichtag ${dDE(c.date)} · erfasst am ${dDE(c.at)}${c.who?" · gezählt von "+esc(c.who):""}</p>
-<table><tr><th>Stückelung</th><th>Anzahl</th><th>Betrag</th></tr>${DENOM.filter(d=>c.n[d]).map(d=>`<tr><td>${eur(d)}</td><td>${c.n[d]}</td><td>${eur(d*c.n[d])}</td></tr>`).join("")}
+<table><tr><th>Stückelung</th><th>Anzahl</th><th>Betrag</th></tr>${DENOM.filter(d=>c.n[d]).map(d=>`<tr><td>${eur(d)}</td><td>${c.n[d]}</td><td>${eur(d*c.n[d])}</td></tr>`).join("")}${ROLLS.filter(d=>c.r?.[d]).map(d=>`<tr><td>Rolle ${eur(d)} (${ROLL[d]} Stk.)</td><td>${c.r[d]}</td><td>${eur(d*ROLL[d]*c.r[d])}</td></tr>`).join("")}
 <tr><th>Gezählt</th><th></th><th>${eur(c.sum)}</th></tr><tr><td>Laut Kassenbuch</td><td></td><td>${eur(c.book)}</td></tr><tr><th>${diffText(c.sum-c.book)}</th><th></th><th>${eur(c.sum-c.book)}</th></tr></table>
 ${c.note?`<p>Bemerkung: ${esc(c.note)}</p>`:""}<div class="sig"><div>Datum, Kassenwart</div><div>Datum, Zeuge / Kassenprüfer</div></div></html>`,"text/html");
 }
 function wireCount(el){
  if(!$("ka"))return;
- const calc=()=>{const s=countSum(count.n),b=bookAt(count.acc,count.date);$("kz").textContent=eur(s);$("kb").textContent=eur(b);
-  const used=Object.values(count.n).some(v=>v>0);$("kr").textContent=used?diffText(s-b):"–";$("kr").className=used?(s===b?"in":"out"):"";
+ const calc=()=>{const s=countSum(count.n,count.r),b=bookAt(count.acc,count.date);$("kz").textContent=eur(s);$("kb").textContent=eur(b);
+  const used=[...Object.values(count.n),...Object.values(count.r)].some(v=>v>0);$("kr").textContent=used?diffText(s-b):"–";$("kr").className=used?(s===b?"in":"out"):"";
   $("kbook").hidden=!used||s===b;delete $("kbook").dataset.sure;$("kbook").textContent="Differenz buchen"};
  $("ka").onchange=e=>{count.acc=e.target.value;calc()};
  $("kd").onchange=e=>{count.date=e.target.value||today();calc()};
  el.querySelectorAll("[data-d]").forEach(i=>i.oninput=()=>{count.n[i.dataset.d]=Math.max(0,Math.floor(+i.value||0));calc()});
+ el.querySelectorAll("[data-ro]").forEach(i=>i.oninput=()=>{count.r[i.dataset.ro]=Math.max(0,Math.floor(+i.value||0));calc()});
  $("kw").oninput=e=>count.who=e.target.value;$("kn").oninput=e=>count.note=e.target.value;
  $("ksave").onclick=()=>{
-  const c={acc:count.acc,name:acc(count.acc).name,date:count.date,at:today(),n:{...count.n},sum:countSum(count.n),book:bookAt(count.acc,count.date),who:count.who.trim(),note:count.note.trim()};
+  const c={acc:count.acc,name:acc(count.acc).name,date:count.date,at:today(),n:{...count.n},r:{...count.r},sum:countSum(count.n,count.r),book:bookAt(count.acc,count.date),who:count.who.trim(),note:count.note.trim()};
   (db.counts??=[]).push(c);save();protocol(c);content();say("Kassensturz gespeichert.")};
  $("kbook").onclick=e=>{
-  const d=countSum(count.n)-bookAt(count.acc,count.date);
+  const d=countSum(count.n,count.r)-bookAt(count.acc,count.date);
   if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent=`${eur(d)} wirklich buchen?`;return}
   const text=`Kassendifferenz laut Kassensturz vom ${dDE(count.date)}${count.note.trim()?": "+count.note.trim():""}`;
   db.tx.push({id:uid(),acc:count.acc,date:count.date,amount:d,text,buchtext:text,longtext:text,cat:"Kassendifferenz",sub:"",beleg:"",src:"man",seq:Date.now()*1000});
