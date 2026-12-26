@@ -56,6 +56,7 @@ summary.hbar>span:first-child::before{content:"▸ ";color:var(--mut)}details[op
 .miss{font-style:normal;background:var(--warn);color:var(--ink);border-radius:4px;padding:0 5px;margin-right:5px}
 .crow{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);list-style:none}summary.crow>span:first-child::before{content:"▸ ";color:var(--mut)}details[open]>summary.crow>span:first-child::before{content:"▾ "}.rep h3{margin-top:14px}
 label.sug{flex-direction:row;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);color:var(--ink);font-size:.88rem;cursor:pointer}label.sug>span{min-width:0;overflow-wrap:anywhere}label.sug>span>*{display:block}
+.sugbox{border-bottom:1px solid var(--line);padding-bottom:6px}.sugbox label.sug{border:0;padding-bottom:2px}.simbox{margin-left:22px;font-size:.82rem}.sim{border-left:2px solid var(--line);padding:4px 0 4px 8px;margin:6px 0;overflow-wrap:anywhere}.sim>*{display:block}
 </style>
 </head>
 <body>
@@ -700,7 +701,7 @@ function fill(d){
  <div class="row"><button class="p">Speichern</button>${acc(t.acc).type==="bank"&&!t.link?`<button type="button" data-c title="Nur bei Abhebung oder Bareinzahlung">→ Kasse</button>`:""}<button type="button" data-x>Löschen</button></div></form>`;
  const form=box.querySelector("form");linkSelects(form);
  const p=(!t.cat||!counter(t))&&learner()(t);
- if(p){const w=document.createElement("div");w.className="warn";w.innerHTML=`Vorschlag: <b>${esc(sugText(p))}</b><br><span class="mut">wie ${p.n} frühere, ${esc(p.why)}</span><br><button type="button">Übernehmen</button>`;
+ if(p){const w=document.createElement("div");w.className="warn";w.innerHTML=`Vorschlag: <b>${esc(sugText(p))}</b><br><span class="mut">wie ${p.n} frühere, ${esc(p.why)}</span><br><button type="button">Übernehmen</button>${simHTML(p)}`;
   w.querySelector("button").onclick=()=>{applySuggestion(p);save();lists();say("Vorschlag übernommen.");content()};form.prepend(w)}
  form.onsubmit=e=>{e.preventDefault();const data=new FormData(form),f=Object.fromEntries(data);
   const sim=f.sim?db.tx.filter(x=>x!==t&&x.acc===t.acc&&!x.cat&&x.party===t.party&&x.kind===t.kind&&Math.sign(x.amount)===Math.sign(t.amount)):[];
@@ -748,7 +749,7 @@ function learner(){
   if(share<.8)return null; // uneindeutig: lieber kein Vorschlag
   const ex=best.l[0].t,common=get=>{const v=get(ex);return best.l.every(h=>get(h.t)===v)?v:""};
   const tags=(ex.tags||[]).filter(g=>best.l.every(h=>h.t.tags?.includes(g)));
-  const p={c,cat:ex.cat,sub:ex.sub||"",konto:counter(ex),event:common(t=>t.event||""),tags,n:best.l.length,why:best.l[0].why.join(", ")};
+  const p={c,sim:[...best.l,...top.filter(h=>!best.l.includes(h))].map(h=>h.t),cat:ex.cat,sub:ex.sub||"",konto:counter(ex),event:common(t=>t.event||""),tags,n:best.l.length,why:best.l[0].why.join(", ")};
   p.sure=share>=.95&&(p.n>=2||best.l[0].s>=7);
   const adds=!c.cat||(p.konto&&!counter(c));
   return adds?p:null;
@@ -763,6 +764,10 @@ function applySuggestion(p){
  if(konto||(p.konto&&counter(c)!==p.konto&&!c[side]))c[side]=p.konto;
 }
 const sugText=p=>[p.cat+(p.sub?" / "+p.sub:""),p.konto&&"Konto "+p.konto,p.event,...p.tags.map(g=>"#"+g)].filter(Boolean).join(" · ");
+/* Vergleichsliste: voller Text und bisherige Zuordnung je ähnlicher Buchung */
+const simHTML=p=>`<details class="simbox" data-sim="${p.c.id}" ${openSim.has(p.c.id)?"open":""}><summary class="mut">Ähnliche Buchungen (${p.sim.length})</summary>${p.sim.map(t=>{const x={cat:t.cat,sub:t.sub||"",konto:counter(t),event:t.event||"",tags:t.tags||[]};
+ return`<div class="sim"><b>${esc(headline(t))}</b><span class="mut">${esc([dDE(t.date),acc(t.acc).name,eur(t.amount),t.party,t.purpose].filter(Boolean).join(" · "))}</span><span>${esc(sugText(x))}</span></div>`}).join("")}</details>`;
+const openSim=new Set();
 const unchecked=new Set(),checked=new Set();
 let sugNow=[];
 function suggestView(F){
@@ -771,12 +776,13 @@ function suggestView(F){
  const on=p=>checked.has(p.c.id)||(p.sure&&!unchecked.has(p.c.id)),shown=sugNow.slice(0,200);
  return`<div class="card"><h2>Vorschläge</h2><p class="mut">${open.length} Buchungen ohne Kategorie oder Gegenkonto, ${sugNow.length} mit Vorschlag. Sichere Vorschläge sind angehakt. Es werden nur leere Felder gefüllt.</p>
  ${shown.length?`<div class="row"><button class="p" id="sgo">Ausgewählte übernehmen (${shown.filter(on).length})</button><button id="sall">Alle wählen</button><button id="snone">Keine</button></div>`:""}
- ${shown.map(p=>`<label class="sug"><input type="checkbox" data-s="${p.c.id}" ${on(p)?"checked":""}><span><b>${esc(headline(p.c))}</b><span class="mut">${dDE(p.c.date)} · ${esc(acc(p.c.acc).name)} · ${eur(p.c.amount)}</span><span>→ ${esc(sugText(p))}</span><span class="mut">${p.sure?"sicher":"bitte prüfen"}: wie ${p.n} frühere, ${esc(p.why)}</span></span></label>`).join("")}
+ ${shown.map(p=>`<div class="sugbox"><label class="sug"><input type="checkbox" data-s="${p.c.id}" ${on(p)?"checked":""}><span><b>${esc(headline(p.c))}</b><span class="mut">${dDE(p.c.date)} · ${esc(acc(p.c.acc).name)} · ${eur(p.c.amount)}</span><span>→ ${esc(sugText(p))}</span><span class="mut">${p.sure?"sicher":"bitte prüfen"}: wie ${p.n} frühere, ${esc(p.why)}</span></span></label>${simHTML(p)}</div>`).join("")}
  ${sugNow.length>200?`<p class="mut">Die ersten 200 werden angezeigt. Nach dem Übernehmen folgen die nächsten.</p>`:""}</div>`;
 }
 function wireSuggest(el){
  const boxes=[...el.querySelectorAll("[data-s]")];
  const set=(id,v)=>{(v?checked:unchecked).add(id);(v?unchecked:checked).delete(id)};
+ el.querySelectorAll("[data-sim]").forEach(d=>d.ontoggle=()=>d.open?openSim.add(d.dataset.sim):openSim.delete(d.dataset.sim));
  const count=()=>{if($("sgo"))$("sgo").textContent=`Ausgewählte übernehmen (${boxes.filter(b=>b.checked).length})`};
  boxes.forEach(b=>b.onchange=()=>{set(b.dataset.s,b.checked);count()});
  for(const[id,v]of[["sall",true],["snone",false]])if($(id))$(id).onclick=()=>{boxes.forEach(b=>{b.checked=v;set(b.dataset.s,v)});count()};
