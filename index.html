@@ -54,6 +54,7 @@ summary.trow>span:first-child::before{content:"▸ ";color:var(--mut)}details[op
 summary.hbar>span:first-child::before{content:"▸ ";color:var(--mut)}details[open]>summary.hbar>span:first-child::before{content:"▾ "}
 .col{white-space:nowrap}
 .miss{font-style:normal;background:var(--warn);color:var(--ink);border-radius:4px;padding:0 5px;margin-right:5px}
+.crow{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);list-style:none}summary.crow>span:first-child::before{content:"▸ ";color:var(--mut)}details[open]>summary.crow>span:first-child::before{content:"▾ "}.rep h3{margin-top:14px}
 </style>
 </head>
 <body>
@@ -286,7 +287,7 @@ function importDialog(a,text){
 }
 
 /* ---------- Kassenbuch ---------- */
-const isAll=()=>cur==="all"||cur==="home";
+const isAll=()=>cur==="all"||cur==="home"||cur==="reports";
 function ledger(){
  const open0=isAll()?db.accounts.reduce((s,a)=>s+a.open,0):acc(cur).open;
  const list=db.tx.filter(t=>isAll()||t.acc===cur).sort(byTime);
@@ -379,7 +380,7 @@ function negWarn(){
 function render(){
  if(!isAll()&&!acc(cur))cur="home";
  tip();
- $("tabs").innerHTML=[{id:"home",name:"Übersicht"},...db.accounts,{id:"all",name:"Alle Buchungen"}].map(a=>`<button data-t="${a.id}" class="${a.id===cur?"on":""}">${esc(a.name)}</button>`).join("");
+ $("tabs").innerHTML=[{id:"home",name:"Übersicht"},...db.accounts,{id:"all",name:"Alle Buchungen"},{id:"reports",name:"Berichte"}].map(a=>`<button data-t="${a.id}" class="${a.id===cur?"on":""}">${esc(a.name)}</button>`).join("");
  $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.t));
  const a=isAll()?null:acc(cur),years=[...new Set(db.tx.map(t=>t.date.slice(0,4)))].sort();
  if(fYear&&!years.includes(fYear))fYear=fMonth="";
@@ -404,9 +405,9 @@ function render(){
  <select id="sm" aria-label="Monat" ${fYear?"":"disabled"}><option value="">Alle Monate</option>${MON.map((n,i)=>{const m=String(i+1).padStart(2,"0");return`<option value="${m}" ${m===fMonth?"selected":""}>${n}</option>`}).join("")}</select>
  <label style="flex-direction:row;align-items:center">von<input type="date" id="sf" value="${fFrom}"></label><label style="flex-direction:row;align-items:center">bis<input type="date" id="st" value="${fTo}"></label>
  ${fFrom||fTo||fYear?`<button id="sr">Zurücksetzen</button>`:""}
- ${cur==="home"?"":`<span class="seg"><button data-v="list" class="${view==="list"?"on":""}">Buchungen</button> <button data-v="charts" class="${view==="charts"?"on":""}">Auswertung</button></span>`}
+ ${cur==="home"||cur==="reports"?"":`<span class="seg"><button data-v="list" class="${view==="list"?"on":""}">Buchungen</button> <button data-v="charts" class="${view==="charts"?"on":""}">Auswertung</button></span>`}
  <details class="menu"><summary class="btn">Export</summary><div><button id="bx">CSV exportieren</button><button id="bp">Druckansicht</button></div></details></div>
- ${cur!=="home"&&view==="list"?`<div class="row"><input id="sq" type="search" placeholder="Suchen: Name, Zweck, Betrag …" value="${esc(q)}" style="flex:1"><button id="miss" class="${onlyMissing?"p":""}" aria-pressed="${onlyMissing}">Ohne Text (${filtered().period.filter(noText).length})</button><button id="exp">Alle aufklappen</button></div>`:""}<div id="content"></div>`;
+ ${cur!=="home"&&cur!=="reports"&&view==="list"?`<div class="row"><input id="sq" type="search" placeholder="Suchen: Name, Zweck, Betrag …" value="${esc(q)}" style="flex:1"><button id="miss" class="${onlyMissing?"p":""}" aria-pressed="${onlyMissing}">Ohne Text (${filtered().period.filter(noText).length})</button><button id="exp">Alle aufklappen</button></div>`:""}<div id="content"></div>`;
  $("view").innerHTML=h;lists();
  $("view").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
  $("view").querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
@@ -433,6 +434,7 @@ function content(){
  const F=filtered(),el=$("content"),atm=F.period.filter(isATM);
  rowsNow=new Map(F.period.map(t=>[t.id,t]));drill=new Map();
  let h=`<div class="stats"><div>Anfang<b>${eur(F.start)}</b></div><div>Einnahmen<b class="in">${eur(F.inc)}</b></div><div>Ausgaben<b class="out">${eur(Math.abs(F.out))}</b></div><div>Ende<b>${eur(F.end)}</b></div></div>${negWarn()}`;
+ if(cur==="reports"){el.innerHTML=(repTab==="years"?"":h)+reports(F);wireReports(el);return}
  if(cur==="home"||view==="charts"){el.innerHTML=h+charts(F);wireDrill(el);drawLine(F);el.querySelector(".cols")?.scrollTo(1e9,0);
   el.querySelectorAll("[data-tip]").forEach(c=>{c.onpointermove=c.onpointerdown=c.onfocus=e=>tip(e,c.dataset.tip);c.onpointerleave=c.onblur=()=>tip()});return}
  if(atm.length)h+=`<div class="warn">${atm.length} mögliche Bargeldabhebung(en) noch nicht in der Handkasse. <button id="ba">In Handkasse buchen</button></div>`;
@@ -546,7 +548,8 @@ function bookDialog(B){
     l.forEach((e,j)=>{let o=found[j];
      if(o)up++;else{o={id:uid(),acc:target.id,date:e.date,amount:e.amount,text:e.buchtext,raw:e.buchtext,cat:"",sub:"",beleg:"",src:"book",seq:stamp+k++};db.tx.push(o);n++}
      applyBook(o,e,over)});
-    if(a.end!==null)report.push(`${target.name}: ${eur(balanceOf(target.id))}${balanceOf(target.id)===a.end?" ✓":" (Datei: "+eur(a.end)+")"}`);
+    const last=l.map(e=>e.date).sort().at(-1),mine=target.open+db.tx.filter(t=>t.acc===target.id&&t.date<=last).reduce((s,t)=>s+t.amount,0);
+    if(a.end!==null)report.push(`${target.name}: ${eur(mine)}${mine===a.end?" ✓":" (Datei: "+eur(a.end)+")"}`);
    });
    cur="home";fYear=fMonth=fFrom=fTo=q="";save();dlg.close();render();say(`${n} Buchungen angelegt, ${up} ergänzt. Stände: ${report.join(" · ")}`)};
  }
@@ -660,7 +663,7 @@ function wireDrill(el){
 const noText=t=>!(t.longtext||"").trim();
 const headline=t=>(t.longtext||"").replace(/^\s*Belegnummer\s*\d{4}-\d\d-\d{3}\s*/i,"").replace(/\s+/g," ").trim()||t.buchtext||t.party||t.kind||t.text;
 const txHTML=(t,withYear)=>`<details class="tx" data-id="${t.id}"><summary><span class="mut">${t.date.slice(8)}.${t.date.slice(5,7)}.${withYear?t.date.slice(2,4):""}</span>
- <span class="t"><b>${esc(headline(t))}</b><span class="mut">${noText(t)?`<em class="miss">⚠ Text fehlt</em>`:""}${fileList(t.files).length?"📎 ":""}${esc([cur==="all"||cur==="home"?acc(t.acc).name:"",t.cat?t.cat+(t.sub?" / "+t.sub:""):"",...(t.tags||[]).map(g=>"#"+g),t.buchtext?t.party:t.purpose||t.kind].filter(Boolean).join(" · "))}</span></span>
+ <span class="t"><b>${esc(headline(t))}</b><span class="mut">${noText(t)?`<em class="miss">⚠ Text fehlt</em>`:""}${fileList(t.files).length?"📎 ":""}${esc([isAll()?acc(t.acc).name:"",t.cat?t.cat+(t.sub?" / "+t.sub:""):"",...(t.tags||[]).map(g=>"#"+g),t.buchtext?t.party:t.purpose||t.kind].filter(Boolean).join(" · "))}</span></span>
  <span class="a"><b class="${t.amount<0?"out":"in"}">${t.amount>0?"+":""}${eur(t.amount)}</b><span class="mut">${eur(t.bal)}</span></span></summary><div class="body"></div></details>`;
 /* Buchung in drei Bereichen */
 /* Beleg-Verweise: Web-Adresse, Pfad auf dem PC oder Pfad relativ zur index.html */
@@ -706,6 +709,90 @@ function fill(d){
   const o=db.tx.find(x=>x.id===t.link);
   if(o){if(t.src==="link"){delete o.link;o.cat=""}else if(o.src==="link")db.tx=db.tx.filter(x=>x!==o);else delete o.link}
   db.tx=db.tx.filter(x=>x!==t);opened.delete(t.id);save();render()};
+}
+
+/* ---------- Berichte ---------- */
+let repTab="check",cmpA="",cmpB="",cmpKind="i";
+function checks(F){
+ const l=F.period,dupBy=(key,ok)=>{const m=new Map();for(const t of l){const k=key(t);if(k)(m.get(k)??m.set(k,[]).get(k)).push(t)}return[...m.values()].filter(x=>x.length>1&&(!ok||ok(x))).flat()};
+ return[
+  ["Text (ausführlich) fehlt",l.filter(noText)],
+  ["Kategorie fehlt",l.filter(t=>!t.cat)],
+  ["Soll- oder Habenkonto fehlt",l.filter(t=>!konten(t).soll||!konten(t).haben)],
+  ["Beleg-Nr. fehlt",l.filter(t=>!t.beleg)],
+  ["Keine Beleg-Datei verknüpft",l.filter(t=>!fileList(t.files).length)],
+  ["Beleg-Nr. mehrfach vergeben",dupBy(t=>t.beleg,x=>!x.every(t=>t.cat==="Umbuchung"))],
+  ["Möglicherweise doppelt gebucht",dupBy(t=>[t.acc,t.date,t.amount,headline(t)].join("|"))]
+ ];
+}
+const transferNet=F=>F.period.filter(t=>t.cat==="Umbuchung").reduce((s,t)=>s+t.amount,0);
+function checkView(F){
+ const net=transferNet(F);
+ return`${net?`<div class="warn">Die Umbuchungen gehen nicht auf: Saldo ${eur(net)}. Meist fehlt eine Gegenbuchung oder eine Kategorie ist falsch.</div>`:""}
+ <div class="card"><h2>Prüfliste</h2>${checks(F).map(([n,l],i)=>l.length?node("c|"+i,`<span>${n}</span><span><b>${l.length}</b></span>`,"crow",l):`<div class="crow"><span>${n}</span><span class="in">✓ in Ordnung</span></div>`).join("")}</div>`;
+}
+function eventView(F){
+ const rows=groupBy(F.real,t=>t.event||"Ohne Veranstaltung");
+ return`<div class="card"><h2>Ergebnis je Veranstaltung</h2>${tableHead("Veranstaltung")}${rows.map(([e,l])=>node("e|"+e,cells(e,l),"trow",l)).join("")}<div class="trow total">${cells("Summe",F.real)}</div><p class="mut">Grundlage ist das Feld "Veranstaltung" der Buchung.</p></div>`;
+}
+/* Jahresvergleich über alle Konten, ohne Umbuchungen; unabhängig vom Zeitfilter */
+function yearView(){
+ const years=[...new Set(db.tx.map(t=>t.date.slice(0,4)))].sort();
+ if(!years.length)return`<p class="mut">Keine Buchungen.</p>`;
+ if(!years.includes(cmpB))cmpB=years.at(-1);
+ if(!cmpA)cmpA=String(cmpB-1);
+ const real=db.tx.filter(t=>t.cat!=="Umbuchung"),of=y=>real.filter(t=>t.date.startsWith(y));
+ const A=of(cmpA),B=of(cmpB),val=l=>{const s=sumOf(l);return cmpKind==="i"?s.i:cmpKind==="o"?s.o:s.i-s.o};
+ const row=(n,a,b)=>`<tr><td>${esc(n)}</td><td class="n">${eur(a)}</td><td class="n">${eur(b)}</td><td class="n ${b-a<0?"out":""}">${b-a>0?"+":""}${eur(b-a)}</td></tr>`;
+ const head=f=>`<div class="scroll"><table><tr><th>${f}</th><th class="n">${esc(cmpA)}</th><th class="n">${esc(cmpB)}</th><th class="n">Änderung</th></tr>`;
+ const months=MON.map((n,i)=>{const m="-"+String(i+1).padStart(2,"0");return[n,val(A.filter(t=>t.date.slice(4,7)===m)),val(B.filter(t=>t.date.slice(4,7)===m))]});
+ const cats=[...new Set([...A,...B].map(catKey))].sort(byName);
+ const max=Math.max(1,...months.flatMap(m=>[Math.abs(m[1]),Math.abs(m[2])])),color=cmpKind==="o"?"--c-out":"--c-in";
+ const sel=(id,v,list)=>`<select id="${id}">${list.map(([k,n])=>`<option value="${k}" ${k===v?"selected":""}>${n}</option>`).join("")}</select>`;
+ const yl=[...new Set([...years,cmpA])].sort().map(y=>[y,y]);
+ return`<div class="row">${sel("ya",cmpA,yl)} mit ${sel("yb",cmpB,yl)} ${sel("yk",cmpKind,[["i","Einnahmen"],["o","Ausgaben"],["d","Ergebnis"]])}</div>
+ ${A.length?"":`<div class="warn">Für ${esc(cmpA)} gibt es noch keine Buchungen. Importiere das Kassenbuch des Jahres über ☰ Menü → Altes Kassenbuch importieren.</div>`}
+ <div class="card"><h2>Monate im Vergleich</h2><div class="legend"><span><i style="background:var(--mut)"></i>${esc(cmpA)}</span><span><i style="background:var(${color})"></i>${esc(cmpB)}</span>${cmpKind==="d"?"<span>blasse Balken = Minus</span>":""}</div>
+ <div class="cols">${months.map(([n,a,b])=>`<div class="col" tabindex="0" data-tip="${n}&#10;${cmpA}: ${eur(a)}&#10;${cmpB}: ${eur(b)}"><div class="pair"><span style="height:${Math.abs(a)/max*100}%;background:var(--mut);opacity:${a<0?.35:1}"></span><span style="height:${Math.abs(b)/max*100}%;background:var(${color});opacity:${b<0?.35:1}"></span></div>${n}</div>`).join("")}</div>
+ ${head("Monat")}${months.map(m=>row(...m)).join("")}${row("Summe",val(A),val(B))}</table></div></div>
+ <div class="card"><h2>Kategorien im Vergleich</h2>${head("Kategorie")}${cats.map(c=>row(c,val(A.filter(t=>catKey(t)===c)),val(B.filter(t=>catKey(t)===c)))).join("")}${row("Summe",val(A),val(B))}</table></div></div>`;
+}
+/* Kassenbericht: dieselben Tabellen am Bildschirm und in der Datei */
+function reportBody(F){
+ const lo=F.period[0]?.date,td=v=>`<td class="n">${eur(v)}</td>`,th=l=>`<tr><th>${l[0]}</th>${l.slice(1).map(x=>`<th class="n">${x}</th>`).join("")}</tr>`;
+ const start=fFrom||(fYear?`${fYear}-${fMonth||"01"}-01`:""),end=fTo||(fYear?`${fYear}-${fMonth||"12"}-31`:"9999");
+ const accRows=db.accounts.map(a=>{const all=db.tx.filter(t=>t.acc===a.id),s=a.open+all.filter(t=>t.date<start).reduce((n,t)=>n+t.amount,0),p=all.filter(t=>t.date>=start&&t.date<=end),x=sumOf(p);return{n:a.name,s,i:x.i,o:x.o,e:s+x.i-x.o}});
+ const sum=k=>accRows.reduce((n,r)=>n+r[k],0);
+ const table=(title,first,rows,l)=>`<h3>${title}</h3><table>${th([first,"Einnahmen","Ausgaben","Ergebnis"])}${rows.map(([n,x])=>{const s=sumOf(x);return`<tr><td>${esc(n)}</td>${td(s.i)}${td(s.o)}${td(s.i-s.o)}</tr>`}).join("")}${(()=>{const s=sumOf(l);return`<tr><th>Summe</th><th class="n">${eur(s.i)}</th><th class="n">${eur(s.o)}</th><th class="n">${eur(s.i-s.o)}</th></tr>`})()}</table>`;
+ const ev=F.real.filter(t=>t.event),open=checks(F).filter(([,l],i)=>i<4&&l.length),net=transferNet(F);
+ return`<p>Zeitraum: ${lo?periodName():"keine Buchungen"} · Stand ${dDE(today())}</p>
+ <h3>Kontostände</h3><table>${th(["Konto","Anfang","Zugänge","Abgänge","Ende"])}${accRows.map(r=>`<tr><td>${esc(r.n)}</td>${td(r.s)}${td(r.i)}${td(r.o)}${td(r.e)}</tr>`).join("")}<tr><th>Gesamt</th>${["s","i","o","e"].map(k=>`<th class="n">${eur(sum(k))}</th>`).join("")}</tr></table>
+ <p><small>Zugänge und Abgänge je Konto enthalten Umbuchungen. Die folgenden Tabellen enthalten sie nicht.</small></p>
+ ${table("Einnahmen und Ausgaben nach Kategorie","Kategorie",groupBy(F.real,catKey),F.real)}
+ ${ev.length?table("Veranstaltungen (nur Buchungen mit Angabe)","Veranstaltung",groupBy(ev,t=>t.event),ev):""}
+ ${net||open.length?`<h3>Offene Punkte</h3><ul>${net?`<li>Umbuchungen gehen nicht auf: ${eur(net)}</li>`:""}${open.map(([n,l])=>`<li>${n}: ${l.length}</li>`).join("")}</ul>`:""}`;
+}
+function reportFile(){
+ const F=filtered();
+ saveFile(`Kassenbericht_${slug()}.html`,`<!DOCTYPE html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kassenbericht</title>
+<style>@page{size:A4;margin:15mm}body{font:11pt sans-serif;color:#000;background:#fff;max-width:180mm;margin:auto;padding:10px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #999;padding:3px 5px;text-align:left}.n{text-align:right;white-space:nowrap}tr{break-inside:avoid}.sig{display:flex;gap:20px;margin-top:50px}.sig div{flex:1;border-top:1px solid #000;font-size:9pt;padding-top:3px}</style>
+<h2>Kassenbericht ${esc(db.org||"")}</h2>${reportBody(F)}<div class="sig"><div>Datum, Kassenwart</div><div>Datum, Kassenprüfer 1</div><div>Datum, Kassenprüfer 2</div></div></html>`,"text/html");
+}
+function reports(F){
+ const tabs=[["check","Prüfliste"],["report","Kassenbericht"],["events","Veranstaltungen"],["years","Jahresvergleich"]];
+ return`<div class="row seg">${tabs.map(([k,n])=>`<button data-r="${k}" class="${repTab===k?"on":""}">${n}</button>`).join("")}</div>`+
+  (repTab==="check"?checkView(F):repTab==="events"?eventView(F):repTab==="years"?yearView():
+  `<div class="card"><div class="grid"><label>Vereinsname<input id="org" value="${esc(db.org||"")}"></label></div><div class="row"><button class="p" id="rf">Bericht speichern (zum Drucken)</button></div><div class="scroll rep">${reportBody(F)}</div></div>`);
+}
+function wireReports(el){
+ el.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{repTab=b.dataset.r;content()});
+ wireDrill(el);
+ el.querySelectorAll("[data-tip]").forEach(c=>{c.onpointermove=c.onpointerdown=c.onfocus=e=>tip(e,c.dataset.tip);c.onpointerleave=c.onblur=()=>tip()});
+ if($("ya"))$("ya").onchange=e=>{cmpA=e.target.value;content()};
+ if($("yb"))$("yb").onchange=e=>{cmpB=e.target.value;content()};
+ if($("yk"))$("yk").onchange=e=>{cmpKind=e.target.value;content()};
+ if($("org"))$("org").onchange=e=>{db.org=e.target.value.trim();save()};
+ if($("rf"))$("rf").onclick=reportFile;
 }
 
 /* ---------- Export ---------- */
@@ -767,7 +854,7 @@ function merge(d){
   db.tx.push({...t,acc:a});n++}
  for(const c of d.cats||[]){const o=catObj(c.n);if(o)o.subs=[...new Set([...o.subs,...c.subs])];else db.cats.push(c)}
  db.tags=[...new Set([...(db.tags||[]),...(d.tags||[])])];
- db.plan={...d.plan,...db.plan};db.maps={...d.maps,...db.maps};
+ db.org||=d.org;db.plan={...d.plan,...db.plan};db.maps={...d.maps,...db.maps};
  return n;
 }
 syncMaster();
