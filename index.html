@@ -66,7 +66,7 @@ label.sug{flex-direction:row;gap:8px;align-items:flex-start;padding:8px 0;border
 <button id="bAcc">+ Konto</button><button id="bMaster">Stammdaten</button><button id="bBook">Altes Kassenbuch importieren</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
 </div></details>
 <input type="file" id="fBook" accept=".csv,.txt" hidden><input type="file" id="fPlan" accept=".csv,.txt" hidden><input type="file" id="fRestore" accept=".json" hidden></header>
-<div id="msg" role="status"></div>
+<div id="store" role="alert"></div><div id="msg" role="status"></div>
 <nav id="tabs"></nav>
 <div id="view"></div>
 </main>
@@ -85,8 +85,44 @@ const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4)
 const opened=new Set();
 const fresh=()=>({v:1,accounts:[{id:"kasse",name:"Handkasse",type:"cash",open:0}],tx:[],maps:{}});
 let db=fresh(),cur="home",view="list",rowsNow=new Map(),fYear="",fMonth="",fFrom="",fTo="",onlyMissing=false,q="",storeOK=true,downloads=null;
-try{const s=localStorage.getItem(KEY);if(s)db=JSON.parse(s)}catch(e){storeOK=false}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){storeOK=false;say("Speichern im Browser nicht möglich. Bitte eine Sicherung speichern.")}}
+/* ---------- Speicher: IndexedDB (groß), localStorage nur als Rückfall und zur Übernahme alter Daten ---------- */
+let idb=null,loaded=false,writing=Promise.resolve();
+const channel=window.BroadcastChannel?new BroadcastChannel("kassenbuch"):null;
+const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+function openIDB(){
+ const r=indexedDB.open("kassenbuch",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");
+ return Promise.race([req(r),new Promise((_,no)=>setTimeout(()=>no(new Error("timeout")),5000))]);
+}
+const readDB=()=>req(idb.transaction("kv").objectStore("kv").get("db"));
+function writeDB(data){
+ return new Promise((ok,no)=>{const tx=idb.transaction("kv","readwrite");tx.objectStore("kv").put(data,"db");tx.oncomplete=ok;tx.onerror=tx.onabort=()=>no(tx.error)});
+}
+/* bleibt stehen, bis das Speichern wieder gelingt */
+function storeWarn(t){$("store").innerHTML=t?`<div class="warn"><b>⚠ ${esc(t)}</b></div>`:""}
+function save(){
+ if(!loaded)return writing;
+ writing=writing.then(async()=>{
+  try{if(idb)await writeDB(db);else localStorage.setItem(KEY,JSON.stringify(db));storeWarn("");channel?.postMessage("saved")}
+  catch(e){storeWarn("Die letzte Änderung wurde NICHT gespeichert. Bitte jetzt eine Sicherung speichern.")}});
+ return writing;
+}
+async function load(){
+ document.body.inert=true;
+ try{
+  let data=null;
+  try{idb=await openIDB();data=await readDB()}catch(e){idb=null}
+  const fromOld=!data;
+  if(!data){const s=localStorage.getItem(KEY);if(s)data=JSON.parse(s)}
+  if(data)db=data;
+  loaded=true;syncMaster();
+  if(idb&&fromOld&&data)await save();
+  if(!idb)storeWarn("Dieser Browser bietet nur wenig Speicher. Bitte nach jedem Import eine Sicherung speichern.");
+  navigator.storage?.persist?.().catch(()=>{});
+ }catch(e){storeWarn("Die gespeicherten Daten konnten nicht gelesen werden. Bitte nichts importieren und die Seite neu laden.")}
+ document.body.inert=false;render();
+}
+/* Zweiter offener Tab: neuen Stand übernehmen, damit er ihn nicht überschreibt */
+if(channel)channel.onmessage=async()=>{if(idb){db=await readDB()||db;render();say("Daten wurden in einem anderen Tab geändert und neu geladen.")}};
 function say(t){$("msg").innerHTML=t?`<div class="warn">${esc(t)}</div>`:""}
 const acc=id=>db.accounts.find(a=>a.id===id);
 
@@ -937,10 +973,8 @@ function merge(d){
  db.org||=d.org;db.plan={...d.plan,...db.plan};db.maps={...d.maps,...db.maps};
  return n;
 }
-syncMaster();
-render();
+load();
 addEventListener("click",e=>document.querySelectorAll("details.menu[open]").forEach(m=>{if(!m.contains(e.target)||e.target.closest("button"))m.open=false}));
-if(!storeOK)say("Dieser Browser speichert nichts dauerhaft. Bitte regelmäßig eine Sicherung speichern.");
 </script>
 </body>
 </html>
