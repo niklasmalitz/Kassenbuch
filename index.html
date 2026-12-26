@@ -58,14 +58,14 @@ summary.hbar>span:first-child::before{content:"▸ ";color:var(--mut)}details[op
 label.sug{flex-direction:row;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);color:var(--ink);font-size:.88rem;cursor:pointer}label.sug>span{min-width:0;overflow-wrap:anywhere}label.sug>span>*{display:block}
 .sugbox{border-bottom:1px solid var(--line);padding-bottom:6px}.sugbox label.sug{border:0;padding-bottom:2px}.simbox{margin-left:22px;font-size:.82rem}.sim{border-left:2px solid var(--line);padding:4px 0 4px 8px;margin:6px 0;overflow-wrap:anywhere}.sim>*{display:block}
 .xrow{display:grid;gap:2px 8px;padding:4px 0;border-bottom:1px solid var(--line,#999);list-style:none;font-variant-numeric:tabular-nums}.xrow span{text-align:right;white-space:nowrap}.xrow span:first-child{text-align:left;white-space:normal;overflow-wrap:anywhere}summary.xrow{cursor:pointer}summary.xrow>span:first-child::before{content:"▸ "}details[open]>summary.xrow>span:first-child::before{content:"▾ "}.ybar{display:grid;grid-template-columns:3em 1fr 7.5em;gap:6px;align-items:center;font-size:.78rem}.ybar i{display:block;height:8px;border-radius:0 4px 4px 0;min-width:1px}.ybar span:last-child{text-align:right}summary.cathead{font-weight:600;padding-top:8px}.rcols{grid-template-columns:1fr 1fr 1fr;}.rcols span:first-child{grid-column:1/-1}@media(min-width:600px){.rcols{grid-template-columns:2fr 1fr 1fr 1fr}.rcols span:first-child{grid-column:auto}}
-.bkbar{margin:6px 0}[hidden]{display:none!important}.kc summary{justify-content:flex-start}.bud{border-bottom:1px solid var(--line);padding:6px 0}.bud .crow{border:0;padding:2px 0}.bbar{display:flex;height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:3px 0}.bbar i{background:var(--acc)}.bbar u{background:var(--acc);opacity:.4}.bbar.near i,.bbar.near u{background:#c98a00}.bbar.over i,.bbar.over u{background:var(--out)}.addbox{margin-top:8px}.addbox>summary{display:inline-block;list-style:none}.addbox form{margin-top:8px}.prev{width:100%;font-size:.8rem}.vj{padding:6px 0;border-bottom:1px solid var(--line)}.vj>span{display:block}.vj input{width:8em;text-align:right}.vjs{padding-left:14px}.abl{display:flex;gap:8px;padding:5px 0;overflow-wrap:anywhere}h1 .mut{display:block;font-weight:400;font-size:.72rem}#undo{white-space:nowrap;font-size:.82rem}.denom{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}.denom label{flex-direction:row;align-items:center;justify-content:space-between;color:var(--ink);font-size:.9rem}.denom input{width:5em;text-align:right}
+.bkbar{margin:6px 0}[hidden]{display:none!important}.kc summary{justify-content:flex-start}.bud{border-bottom:1px solid var(--line);padding:6px 0}.bud .crow{border:0;padding:2px 0}.bbar{display:flex;height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:3px 0}.bbar i{background:var(--acc)}.bbar u{background:var(--acc);opacity:.4}.bbar.near i,.bbar.near u{background:#c98a00}.bbar.over i,.bbar.over u{background:var(--out)}.addbox{margin-top:8px}.addbox>summary{display:inline-block;list-style:none}.addbox form{margin-top:8px}.prev{width:100%;font-size:.8rem}.vj{padding:6px 0;border-bottom:1px solid var(--line)}.vj>span{display:block}.vj input{width:8em;text-align:right}.vjs{padding-left:14px}.help{margin:4px 0}.help>summary{display:flex;gap:6px;align-items:center;justify-content:flex-start;list-style:none;cursor:pointer;font-size:.8rem;color:var(--mut)}.help>summary::-webkit-details-marker{display:none}.help>summary::before{content:none}.help i{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1.5px solid var(--acc);color:var(--acc);border-radius:50%;font:italic 700 13px Georgia,serif}.help p{margin:4px 0;font-size:.85rem}.help-list dd{margin:0 0 6px}.fold>summary{cursor:pointer;justify-content:flex-start;gap:6px}.fold>summary h2{display:inline;margin:0}.fold[open]>summary{margin-bottom:8px}.abl{display:flex;gap:8px;padding:5px 0;overflow-wrap:anywhere}h1 .mut{display:block;font-weight:400;font-size:.72rem}#undo{white-space:nowrap;font-size:.82rem}.denom{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}.denom label{flex-direction:row;align-items:center;justify-content:space-between;color:var(--ink);font-size:.9rem}.denom input{width:5em;text-align:right}
 </style>
 </head>
 <body>
 <main>
-<header><h1>Kassenbuch <span class="mut">Version 20 · 26.12.2026</span></h1>
+<header><h1>Kassenbuch <span class="mut">Version 21 · 26.12.2026</span></h1>
 <button id="undo" hidden style="margin-left:auto;margin-right:6px"></button><details class="menu"><summary class="btn" aria-label="Menü">☰ Menü</summary><div>
-<button id="bAcc">+ Konto</button><button id="bMaster">Stammdaten</button><button id="bBook">Altes Kassenbuch importieren</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
+<button id="bHelp">ⓘ Erklärungen</button><button id="bAcc">+ Konto</button><button id="bMaster">Stammdaten</button><button id="bBook">Altes Kassenbuch importieren</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
 </div></details>
 <input type="file" id="fBook" accept=".csv,.txt" hidden><input type="file" id="fPlan" accept=".csv,.txt" hidden><input type="file" id="fRestore" accept=".json" hidden></header>
 <div id="store" role="alert"></div><div id="bk"></div><div id="msg" role="status"></div>
@@ -506,6 +506,7 @@ function content(){
  if(cur==="reports")rowsNow=new Map(ledger().rows.map(t=>[t.id,t]));
  let h=`<div class="stats"><div>Anfang<b>${eur(F.start)}</b></div><div>Einnahmen<b class="in">${eur(F.inc)}</b></div><div>Ausgaben<b class="out">${eur(Math.abs(F.out))}</b></div><div>Ende<b>${eur(F.end)}</b></div></div>${negWarn()}`;
  if(cur==="reports"){el.innerHTML=(["years","count","close","budget"].includes(repTab)?"":h)+reports(F);wireReports(el);return}
+ h=help(cur==="home"||cur==="all"?cur:acc(cur).type==="cash"?"cash":"bank")+h;
  if(cur==="home"||view==="charts"){el.innerHTML=h+charts(F);wireDrill(el);drawLine(F);el.querySelector(".cols")?.scrollTo(1e9,0);
   el.querySelectorAll("[data-tip]").forEach(c=>{c.onpointermove=c.onpointerdown=c.onfocus=e=>tip(e,c.dataset.tip);c.onpointerleave=c.onblur=()=>tip()});return}
  if(atm.length)h+=`<div class="warn">${atm.length} mögliche Bargeldabhebung(en) noch nicht in der Handkasse. <button id="ba">In Handkasse buchen</button></div>`;
@@ -1169,6 +1170,25 @@ function wireVj(el){
   if(!n){say("Alle Kategorien haben schon ein Budget.");return}
   save();say(`${n} Budgets übernommen.`);content()};
 }
+/* ---------- Erklärungen (ⓘ) ---------- */
+const HELP={
+ home:["Übersicht","Gesamtbestand und Stand jedes Kontos. Tippe auf ein Konto, um seine Buchungen zu sehen. Darunter folgen Auswertungen für den gewählten Zeitraum."],
+ cash:["Kasse","Bargeldbuchungen. Unter „+ Barbuchung“ erfasst du Einnahmen und Ausgaben. Eine Buchung antippen zeigt alle Angaben zum Bearbeiten. „Auswertung“ zeigt Diagramme."],
+ bank:["Bankkonto","Mit „CSV importieren“ liest du Umsätze ein. Vorhandene Buchungen werden erkannt. „→ Kasse“ in einer Abhebung oder Einzahlung legt die Gegenbuchung in der Handkasse an."],
+ all:["Alle Buchungen","Die Buchungen aller Konten zusammen. Du kannst suchen, nach Zeitraum filtern und Buchungen ohne ausführlichen Text anzeigen."],
+ check:["Prüfliste","Zeigt fehlende Angaben und Auffälligkeiten im gewählten Zeitraum. Ein Punkt mit Zahl lässt sich bis zur Buchung aufklappen."],
+ sug:["Vorschläge","Ergänzt Kategorie und Konten aus ähnlichen früheren Buchungen. Nur angehakte Vorschläge werden übernommen, und nur in leere Felder."],
+ tr:["Umbuchungen","Geld zwischen eigenen Konten braucht zwei Buchungen: Abgang und Zugang. Hier findest du fehlende Gegenbuchungen."],
+ count:["Kassensturz","Scheine, Münzen und Rollen zählen und mit dem Kassenbuch vergleichen. Die freie Kasse ändert keine Kontostände."],
+ report:["Kassenbericht","Kontostände, Einnahmen und Ausgaben nach Kategorie und Tags für den gewählten Zeitraum, auch als Datei zum Drucken."],
+ events:["Veranstaltungen","Ergebnis je Veranstaltung. Grundlage ist das Feld „Veranstaltung“ einer Buchung."],
+ years:["Jahresvergleich","Einnahmen und Ausgaben mehrerer Jahre nebeneinander, ohne Umbuchungen und unabhängig vom Zeitfilter."],
+ close:["Jahresabschluss","Checkliste, Prüfbericht und Jahressperre. Die Sperre schützt vor Versehen, sie ist keine Festschreibung nach GoBD."],
+ budget:["Budget","Ein Budget ist der Jahresrahmen je Kategorie. Ein geplanter Posten ist eine konkrete Zahlung mit Datum. Nur geplante Posten zählen in der Vorschau und bei „Verfügbar“."]
+};
+const help=k=>`<details class="help"><summary aria-label="Erklärung zu ${HELP[k][0]}"><i>i</i>${HELP[k][0]}</summary><p>${HELP[k][1]}</p></details>`;
+const folded=new Set();
+const fold=(k,title,body)=>`<details class="card fold" data-fold="${k}" ${folded.has(k)?"":"open"}><summary><h2>${title}</h2></summary>${body}</details>`;
 function budgetView(){
  const now=today().slice(0,4),years=[...new Set([...db.tx.map(t=>t.date.slice(0,4)),...(db.budgets||[]).map(b=>b.year),...(db.planned||[]).map(p=>p.date.slice(0,4)),now,String(+now+1)])].sort();
  if(!years.includes(bdYear))bdYear=today().slice(5,7)>="10"?String(+now+1):now;
@@ -1186,17 +1206,17 @@ function budgetView(){
  const item=p=>{const m=planMatches(p);return`<div class="bud"><div class="crow"><span><b>${esc(p.text)}</b><br><span class="mut">${dDE(p.date)} · ${esc([p.cat+(p.sub?" / "+p.sub:""),p.acc&&acc(p.acc)?.name].filter(Boolean).join(" · "))}${p.date<today()?` <em class="miss">⚠ überfällig</em>`:""}</span></span><b class="${p.amount<0?"out":"in"}">${eur(p.amount)}</b></div>
   ${m.map(t=>`<div class="sim"><span class="mut">Passt: ${dDE(t.date)} · ${esc(headline(t))} · ${eur(t.amount)}</span><span><button type="button" data-pm="${p.id}" data-tx="${t.id}">Damit erledigt</button></span></div>`).join("")}
   <div class="row"><button type="button" data-pm="${p.id}" data-tx="manual">Erledigt</button><button type="button" data-pd="${p.id}">Löschen</button></div></div>`};
- return`<div class="card"><h2>Budget und Planung</h2><div class="grid"><label>Jahr<select id="by">${years.map(v=>`<option ${v===y?"selected":""}>${v}</option>`).join("")}</select></label></div>
+ return`${fold("bud","Budget und Planung",`<div class="grid"><label>Jahr<select id="by">${years.map(v=>`<option ${v===y?"selected":""}>${v}</option>`).join("")}</select></label></div>
  <div class="stats"><div>Bestand heute<b>${eur(totalNow())}</b></div><div>Geplante Einnahmen<b class="in">${eur(sum.i)}</b></div><div>Geplante Ausgaben<b class="out">${eur(sum.o)}</b></div><div>Verfügbar Ende ${y}<b class="${totalNow()+sum.i-sum.o<0?"out":""}">${y>=now?eur(totalNow()+sum.i-sum.o):"–"}</b></div></div>
  <p class="mut">Grundlage sind nur die geplanten Posten, nicht die Budgets.</p>
  ${block("o","Ausgaben")}${block("i","Einnahmen")}
  <details class="addbox"><summary class="btn">+ Budget</summary><form id="bf"><div class="grid"><label>Art<select name="type"><option value="o">Ausgaben</option><option value="i">Einnahmen</option></select></label><label>Betrag im Jahr (€)<input name="amount" inputmode="decimal" required></label>${catSelects("","")}</div><div class="row"><button class="p">Speichern</button></div></form></details>
- ${vjView(y)}</div>
- <div class="card"><h2>Geplante Posten</h2>
+ ${vjView(y)}`)}
+ ${fold("plan",`Geplante Posten (${open.filter(p=>p.date<=y+"-12-31").length})`,`
  ${recView(y)}
  <details class="addbox"><summary class="btn">+ Geplanter Posten</summary><form id="pf"><div class="grid"><label>Bezeichnung<input name="text" required></label><label>Art<select name="type"><option value="-1">Ausgabe</option><option value="1">Einnahme</option></select></label><label>Betrag (€)<input name="amount" inputmode="decimal" required></label><label>Fällig am<input type="date" name="date" required value="${y===now?today():y+"-01-15"}"></label><label>Wiederholen<select name="rep"><option value="0">einmalig</option><option value="1">monatlich</option><option value="3">vierteljährlich</option><option value="6">halbjährlich</option></select></label><label>Konto<select name="acc"><option value="">offen</option>${db.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></label>${catSelects("","")}</div><p class="mut">Wiederholungen werden bis zum 31.12. des Fälligkeitsjahres angelegt.</p><div class="row"><button class="p">Vormerken</button></div></form></details>
- ${open.filter(p=>p.date<=y+"-12-31").map(item).join("")||`<p class="mut">Nichts vorgemerkt.</p>`}</div>
- ${upto.length&&months.length?`<div class="card"><h2>Vorschau ${y}</h2><div class="scroll"><table class="prev"><tr><th>Monat</th><th class="n">Ein</th><th class="n">Aus</th><th class="n">Bestand</th></tr>${months.map(r=>`<tr><td>${MON[r.m-1]}</td><td class="n">${r.x.i?eur(r.x.i):""}</td><td class="n">${r.x.o?eur(r.x.o):""}</td><td class="n ${r.bal<0?"out":""}">${r.bal<0?"⚠ ":""}${eur(r.bal)}</td></tr>`).join("")}</table></div></div>`:""}`;
+ ${open.filter(p=>p.date<=y+"-12-31").map(item).join("")||`<p class="mut">Nichts vorgemerkt.</p>`}`)}
+ ${upto.length&&months.length?fold("prev",`Vorschau ${y}`,`<div class="scroll"><table class="prev"><tr><th>Monat</th><th class="n">Ein</th><th class="n">Aus</th><th class="n">Bestand</th></tr>${months.map(r=>`<tr><td>${MON[r.m-1]}</td><td class="n">${r.x.i?eur(r.x.i):""}</td><td class="n">${r.x.o?eur(r.x.o):""}</td><td class="n ${r.bal<0?"out":""}">${r.bal<0?"⚠ ":""}${eur(r.bal)}</td></tr>`).join("")}</table></div>`):""}`;
 }
 function wireBudget(el){
  if(!$("by"))return;
@@ -1204,6 +1224,7 @@ function wireBudget(el){
  $("by").onchange=e=>{bdYear=e.target.value;content()};
  for(const f of[$("bf"),$("pf")])linkSelects(f);
  wireRec(el);wireVj(el);
+ el.querySelectorAll("[data-fold]").forEach(d=>d.ontoggle=()=>d.open?folded.delete(d.dataset.fold):folded.add(d.dataset.fold));
  $("bf").onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),v=Math.abs(money(f.amount)||0);
   if(!v||!f.cat){say("Bitte Kategorie und Betrag angeben.");return}
   const sub=f.sub||"",o=(db.budgets??=[]).find(b=>b.year===bdYear&&b.type===f.type&&b.cat===f.cat&&b.sub===sub);
@@ -1299,7 +1320,7 @@ function reportFile(){
 }
 function reports(F){
  const tabs=[["check","Prüfliste"],["sug","Vorschläge"],["tr","Umbuchungen"],["count","Kassensturz"],["report","Kassenbericht"],["events","Veranstaltungen"],["years","Jahresvergleich"],["close","Jahresabschluss"],["budget","Budget"]];
- return`<div class="row seg">${tabs.map(([k,n])=>`<button data-r="${k}" class="${repTab===k?"on":""}">${n}</button>`).join("")}</div>`+
+ return`<div class="row seg">${tabs.map(([k,n])=>`<button data-r="${k}" class="${repTab===k?"on":""}">${n}</button>`).join("")}</div>`+help(repTab)+
   (repTab==="check"?checkView(F):repTab==="sug"?suggestView(F):repTab==="tr"?transferView(F):repTab==="count"?countView():repTab==="events"?eventView(F):repTab==="years"?yearView():repTab==="close"?closingView():repTab==="budget"?budgetView():
   `<div class="card"><div class="grid"><label>Vereinsname<input id="org" value="${esc(db.org||"")}"></label></div><div class="row"><button class="p" id="rf">Bericht speichern (zum Drucken)</button></div><div class="scroll rep">${reportBody(F)}</div></div>`);
 }
@@ -1355,6 +1376,7 @@ ${F.period.map(t=>`<tr><td>${t.nr}</td><td>${dDE(t.date)}</td><td>${esc(t.beleg)
  saveFile(`Kassenbuch_${slug()}.html`,html,"text/html");
 }
 $("bAcc").onclick=()=>accountDialog(null);
+$("bHelp").onclick=()=>open(`<h2>Menü und Export</h2><dl class="help-list">${[["+ Konto","Neues Bankkonto oder weitere Kasse anlegen."],["Stammdaten","Kategorien, Unterkategorien und Tags pflegen."],["Altes Kassenbuch importieren","Bisheriges Excel-Kassenbuch als CSV übernehmen."],["Kontenplan laden","Eigene Kontennummern und Namen als CSV ergänzen."],["Sicherung","Alle Daten als Datei speichern oder wieder laden. Belegdateien sind nicht enthalten."],["Export","Gewählten Zeitraum als CSV oder Druckansicht speichern."],["↶ Rückgängig","Nimmt die letzten Änderungen zurück, solange die Seite nicht neu geladen wurde."]].map(([n,t])=>`<dt><b>${n}</b></dt><dd>${t}</dd>`).join("")}</dl>${Object.keys(HELP).map(help).join("")}<div class="row"><button data-close class="p">Schließen</button></div>`);
 $("bBackup").onclick=backup;
 $("bRestore").onclick=()=>$("fRestore").click();
 $("fRestore").onchange=async e=>{
