@@ -63,7 +63,7 @@ label.sug{flex-direction:row;gap:8px;align-items:flex-start;padding:8px 0;border
 </head>
 <body>
 <main>
-<header><h1>Kassenbuch <span class="mut">Version 18 · 26.12.2026</span></h1>
+<header><h1>Kassenbuch <span class="mut">Version 19 · 26.12.2026</span></h1>
 <button id="undo" hidden style="margin-left:auto;margin-right:6px"></button><details class="menu"><summary class="btn" aria-label="Menü">☰ Menü</summary><div>
 <button id="bAcc">+ Konto</button><button id="bMaster">Stammdaten</button><button id="bBook">Altes Kassenbuch importieren</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
 </div></details>
@@ -1081,6 +1081,54 @@ function budgetLine(b,list,open){
  <div class="bbar${bad?" over":near?" near":""}"><i style="width:${w(got)}%"></i><u style="width:${Math.min(w(res),100-w(got))}%"></u></div>
  <div class="mut">gebucht ${eur(got)}${res?" · vorgemerkt "+eur(res):""} · ${out?(bad?`<b class="out">⚠ ${eur(got+res-b.amount)} darüber</b>`:`${near?"⚠ ":""}Rest ${eur(b.amount-got-res)}`):`${Math.round(q*100)} % erreicht`} <button type="button" data-bd="${b.id}">Löschen</button></div></div>`;
 }
+/* wiederkehrende Zahlungen: gleicher Empfänger, ähnlicher Betrag, gleichmäßiger Abstand */
+const RHYTHM=[{step:1,lo:25,hi:36,min:3,n:"monatlich"},{step:3,lo:80,hi:102,min:3,n:"vierteljährlich"},{step:6,lo:165,hi:200,min:2,n:"halbjährlich"},{step:12,lo:340,hi:390,min:2,n:"jährlich"}];
+const recKey=x=>String(x||"").toLowerCase().replace(/belegnummer|januar|februar|märz|april|\bmai\b|juni|juli|august|september|oktober|november|dezember/g,"").replace(/[^a-zäöüß]+/g," ").trim();
+const recOff=new Set();let recList=[],recOpen=false,recBudget=false;
+function recurring(y){
+ const groups=new Map();
+ for(const t of db.tx){if(t.cat==="Umbuchung"||t.link||!t.amount)continue;const k=recKey(t.party||headline(t));if(!k)continue;
+  const g=t.acc+"|"+sideOf(t.amount)+"|"+k;(groups.get(g)??groups.set(g,[]).get(g)).push(t)}
+ const now=today(),out=[];
+ for(const[g,all]of groups){
+  const clusters=[];for(const t of[...all].sort((a,b)=>Math.abs(a.amount)-Math.abs(b.amount))){const c=clusters.at(-1);if(c&&Math.abs(t.amount)<=Math.abs(c[0].amount)*1.15)c.push(t);else clusters.push([t])}
+  clusters.forEach((c,ci)=>{
+   if(c.length<2)return;c.sort(byTime);
+   const gaps=c.slice(1).map((t,i)=>days(c[i].date,t.date)),mid=[...gaps].sort((a,b)=>a-b)[gaps.length>>1],r=RHYTHM.find(r=>mid>=r.lo&&mid<=r.hi);
+   if(!r||c.length<r.min||gaps.filter(d=>d>=r.lo&&d<=r.hi).length<gaps.length*.7)return;
+   const last=c.at(-1);
+   if(days(last.date,now)>r.hi+45&&last.date<now)return; // läuft offenbar nicht mehr
+   const src=[...c].reverse().find(t=>t.cat)||last,dates=[];
+   for(let k=1;k<200;k++){const d=addMonths(last.date,k*r.step);if(d>y+"-12-31")break;if(!d.startsWith(y)||d<now)continue;
+    const have=(db.planned||[]).some(p=>(!p.acc||p.acc===last.acc)&&sideOf(p.amount)===sideOf(last.amount)&&days(p.date,d)<=20&&(p.rec===g+"|"+ci||recKey(p.text)===recKey(last.party||headline(last))));
+    if(!have)dates.push(d)}
+   if(dates.length)out.push({key:g+"|"+ci,text:last.party||headline(last),amount:last.amount,acc:last.acc,cat:src.cat||"",sub:src.sub||"",r,dates,seen:c.length,last:last.date});
+  });
+ }
+ return out.sort((a,b)=>Math.abs(b.amount)*b.dates.length-Math.abs(a.amount)*a.dates.length);
+}
+function recView(y){
+ if(y<today().slice(0,4))return"";
+ recList=recurring(y);
+ return`<details class="addbox" id="rec" ${recOpen?"open":""}><summary class="btn">Vorschläge: wiederkehrend (${recList.length})</summary>${recList.length?`<p class="mut">Aus früheren Buchungen erkannt. Übernommen wird der letzte Betrag.</p>
+ ${recList.map((x,i)=>`<label class="sug"><input type="checkbox" data-rc="${i}" ${recOff.has(x.key)?"":"checked"}><span><b>${esc(x.text)}</b><span class="mut">${esc([x.r.n,eur(x.amount),x.cat+(x.sub?" / "+x.sub:""),acc(x.acc).name].filter(Boolean).join(" · "))}</span><span class="mut">${x.seen} Zahlungen, zuletzt ${dDE(x.last)} · ${x.dates.length} Termin${x.dates.length>1?"e":""} ab ${dDE(x.dates[0])}</span></span></label>`).join("")}
+ <label class="ck"><input type="checkbox" id="rcb" ${recBudget?"checked":""}> Für Kategorien ohne Budget auch ein Budget anlegen (nur Summe dieser Zahlungen)</label>
+ <div class="row"><button type="button" class="p" id="rcgo">Ausgewählte vormerken</button></div>`:`<p class="mut">Keine neuen wiederkehrenden Zahlungen für ${y} gefunden.</p>`}</details>`;
+}
+function wireRec(el){
+ const box=$("rec");if(!box)return;
+ box.ontoggle=()=>recOpen=box.open;
+ el.querySelectorAll("[data-rc]").forEach(c=>c.onchange=()=>{const k=recList[c.dataset.rc].key;c.checked?recOff.delete(k):recOff.add(k)});
+ if($("rcb"))$("rcb").onchange=e=>recBudget=e.target.checked;
+ if($("rcgo"))$("rcgo").onclick=()=>{
+  const l=recList.filter(x=>!recOff.has(x.key));if(!l.length){say("Nichts ausgewählt.");return}
+  let n=0,b=0;const sums=new Map();
+  for(const x of l){for(const d of x.dates){(db.planned??=[]).push({id:uid(),date:d,amount:x.amount,text:x.text,cat:x.cat,sub:x.sub,acc:x.acc,done:"",rec:x.key});n++}
+   if(x.cat){const k=sideOf(x.amount)+"|"+x.cat;sums.set(k,(sums.get(k)||0)+Math.abs(x.amount)*x.dates.length)}}
+  if(recBudget)for(const[k,v]of sums){const type=k[0],cat=k.slice(2);
+   if(!(db.budgets??=[]).some(o=>o.year===bdYear&&o.type===type&&o.cat===cat)){db.budgets.push({id:uid(),year:bdYear,type,cat,sub:"",amount:v});b++}}
+  recOpen=false;save();say(`${n} Posten vorgemerkt${b?`, ${b} Budgets angelegt`:""}.`);content()};
+}
 function budgetView(){
  const now=today().slice(0,4),years=[...new Set([...db.tx.map(t=>t.date.slice(0,4)),...(db.budgets||[]).map(b=>b.year),...(db.planned||[]).map(p=>p.date.slice(0,4)),now,String(+now+1)])].sort();
  if(!years.includes(bdYear))bdYear=today().slice(5,7)>="10"?String(+now+1):now;
@@ -1105,6 +1153,7 @@ function budgetView(){
  <details class="addbox"><summary class="btn">+ Budget</summary><form id="bf"><div class="grid"><label>Art<select name="type"><option value="o">Ausgaben</option><option value="i">Einnahmen</option></select></label><label>Betrag im Jahr (€)<input name="amount" inputmode="decimal" required></label>${catSelects("","")}</div><div class="row"><button class="p">Speichern</button></div></form></details>
  <div class="row"><button type="button" id="bcopy">Ist-Werte ${+y-1} als Budget übernehmen</button></div></div>
  <div class="card"><h2>Geplante Posten</h2>
+ ${recView(y)}
  <details class="addbox"><summary class="btn">+ Geplanter Posten</summary><form id="pf"><div class="grid"><label>Bezeichnung<input name="text" required></label><label>Art<select name="type"><option value="-1">Ausgabe</option><option value="1">Einnahme</option></select></label><label>Betrag (€)<input name="amount" inputmode="decimal" required></label><label>Fällig am<input type="date" name="date" required value="${y===now?today():y+"-01-15"}"></label><label>Wiederholen<select name="rep"><option value="0">einmalig</option><option value="1">monatlich</option><option value="3">vierteljährlich</option><option value="6">halbjährlich</option></select></label><label>Konto<select name="acc"><option value="">offen</option>${db.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></label>${catSelects("","")}</div><p class="mut">Wiederholungen werden bis zum 31.12. des Fälligkeitsjahres angelegt.</p><div class="row"><button class="p">Vormerken</button></div></form></details>
  ${open.filter(p=>p.date<=y+"-12-31").map(item).join("")||`<p class="mut">Nichts vorgemerkt.</p>`}</div>
  ${upto.length&&months.length?`<div class="card"><h2>Vorschau ${y}</h2><div class="scroll"><table class="prev"><tr><th>Monat</th><th class="n">Ein</th><th class="n">Aus</th><th class="n">Bestand</th></tr>${months.map(r=>`<tr><td>${MON[r.m-1]}</td><td class="n">${r.x.i?eur(r.x.i):""}</td><td class="n">${r.x.o?eur(r.x.o):""}</td><td class="n ${r.bal<0?"out":""}">${r.bal<0?"⚠ ":""}${eur(r.bal)}</td></tr>`).join("")}</table></div></div>`:""}`;
@@ -1114,6 +1163,7 @@ function wireBudget(el){
  const done=t=>{save();say(t);content()},sure=(b,q)=>{if(b.dataset.sure)return true;b.dataset.sure=1;b.textContent=q;return false};
  $("by").onchange=e=>{bdYear=e.target.value;content()};
  for(const f of[$("bf"),$("pf")])linkSelects(f);
+ wireRec(el);
  $("bf").onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),v=Math.abs(money(f.amount)||0);
   if(!v||!f.cat){say("Bitte Kategorie und Betrag angeben.");return}
   const sub=f.sub||"",o=(db.budgets??=[]).find(b=>b.year===bdYear&&b.type===f.type&&b.cat===f.cat&&b.sub===sub);
