@@ -58,12 +58,12 @@ summary.hbar>span:first-child::before{content:"▸ ";color:var(--mut)}details[op
 label.sug{flex-direction:row;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);color:var(--ink);font-size:.88rem;cursor:pointer}label.sug>span{min-width:0;overflow-wrap:anywhere}label.sug>span>*{display:block}
 .sugbox{border-bottom:1px solid var(--line);padding-bottom:6px}.sugbox label.sug{border:0;padding-bottom:2px}.simbox{margin-left:22px;font-size:.82rem}.sim{border-left:2px solid var(--line);padding:4px 0 4px 8px;margin:6px 0;overflow-wrap:anywhere}.sim>*{display:block}
 .xrow{display:grid;gap:2px 8px;padding:4px 0;border-bottom:1px solid var(--line,#999);list-style:none;font-variant-numeric:tabular-nums}.xrow span{text-align:right;white-space:nowrap}.xrow span:first-child{text-align:left;white-space:normal;overflow-wrap:anywhere}summary.xrow{cursor:pointer}summary.xrow>span:first-child::before{content:"▸ "}details[open]>summary.xrow>span:first-child::before{content:"▾ "}.ybar{display:grid;grid-template-columns:3em 1fr 7.5em;gap:6px;align-items:center;font-size:.78rem}.ybar i{display:block;height:8px;border-radius:0 4px 4px 0;min-width:1px}.ybar span:last-child{text-align:right}summary.cathead{font-weight:600;padding-top:8px}.rcols{grid-template-columns:1fr 1fr 1fr;}.rcols span:first-child{grid-column:1/-1}@media(min-width:600px){.rcols{grid-template-columns:2fr 1fr 1fr 1fr}.rcols span:first-child{grid-column:auto}}
-.bkbar{margin:6px 0}[hidden]{display:none!important}.kc summary{justify-content:flex-start}.bud{border-bottom:1px solid var(--line);padding:6px 0}.bud .crow{border:0;padding:2px 0}.bbar{display:flex;height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:3px 0}.bbar i{background:var(--acc)}.bbar u{background:var(--acc);opacity:.4}.bbar.near i,.bbar.near u{background:#c98a00}.bbar.over i,.bbar.over u{background:var(--out)}.addbox{margin-top:8px}.addbox>summary{display:inline-block;list-style:none}.addbox form{margin-top:8px}.prev{width:100%;font-size:.8rem}.abl{display:flex;gap:8px;padding:5px 0;overflow-wrap:anywhere}h1 .mut{display:block;font-weight:400;font-size:.72rem}#undo{white-space:nowrap;font-size:.82rem}.denom{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}.denom label{flex-direction:row;align-items:center;justify-content:space-between;color:var(--ink);font-size:.9rem}.denom input{width:5em;text-align:right}
+.bkbar{margin:6px 0}[hidden]{display:none!important}.kc summary{justify-content:flex-start}.bud{border-bottom:1px solid var(--line);padding:6px 0}.bud .crow{border:0;padding:2px 0}.bbar{display:flex;height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:3px 0}.bbar i{background:var(--acc)}.bbar u{background:var(--acc);opacity:.4}.bbar.near i,.bbar.near u{background:#c98a00}.bbar.over i,.bbar.over u{background:var(--out)}.addbox{margin-top:8px}.addbox>summary{display:inline-block;list-style:none}.addbox form{margin-top:8px}.prev{width:100%;font-size:.8rem}.vj{padding:6px 0;border-bottom:1px solid var(--line)}.vj>span{display:block}.vj input{width:8em;text-align:right}.vjs{padding-left:14px}.abl{display:flex;gap:8px;padding:5px 0;overflow-wrap:anywhere}h1 .mut{display:block;font-weight:400;font-size:.72rem}#undo{white-space:nowrap;font-size:.82rem}.denom{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}.denom label{flex-direction:row;align-items:center;justify-content:space-between;color:var(--ink);font-size:.9rem}.denom input{width:5em;text-align:right}
 </style>
 </head>
 <body>
 <main>
-<header><h1>Kassenbuch <span class="mut">Version 19 · 26.12.2026</span></h1>
+<header><h1>Kassenbuch <span class="mut">Version 20 · 26.12.2026</span></h1>
 <button id="undo" hidden style="margin-left:auto;margin-right:6px"></button><details class="menu"><summary class="btn" aria-label="Menü">☰ Menü</summary><div>
 <button id="bAcc">+ Konto</button><button id="bMaster">Stammdaten</button><button id="bBook">Altes Kassenbuch importieren</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
 </div></details>
@@ -1077,7 +1077,7 @@ function planMatches(p){
 function budgetLine(b,list,open){
  const got=budgetActual(b,list),res=open.filter(p=>inBudget(b,p)&&sideOf(p.amount)===b.type).reduce((s,p)=>s+Math.abs(p.amount),0);
  const q=(got+res)/b.amount,out=b.type==="o",bad=out&&q>1,near=out&&!bad&&q>=.8,w=v=>Math.max(0,Math.min(100,v/b.amount*100));
- return`<div class="bud"><div class="crow"><span><b>${esc(b.cat+(b.sub?" / "+b.sub:""))}</b></span><span>${eur(b.amount)}</span></div>
+ return`<div class="bud"><div class="crow"><span><b>${esc(b.cat+(b.sub?" / "+b.sub:""))}</b></span><span>${eur(b.amount)}<br><span class="mut">⌀ ${eur(Math.round(b.amount/12))}/Monat</span></span></div>
  <div class="bbar${bad?" over":near?" near":""}"><i style="width:${w(got)}%"></i><u style="width:${Math.min(w(res),100-w(got))}%"></u></div>
  <div class="mut">gebucht ${eur(got)}${res?" · vorgemerkt "+eur(res):""} · ${out?(bad?`<b class="out">⚠ ${eur(got+res-b.amount)} darüber</b>`:`${near?"⚠ ":""}Rest ${eur(b.amount-got-res)}`):`${Math.round(q*100)} % erreicht`} <button type="button" data-bd="${b.id}">Löschen</button></div></div>`;
 }
@@ -1129,6 +1129,46 @@ function wireRec(el){
    if(!(db.budgets??=[]).some(o=>o.year===bdYear&&o.type===type&&o.cat===cat)){db.budgets.push({id:uid(),year:bdYear,type,cat,sub:"",amount:v});b++}}
   recOpen=false;save();say(`${n} Posten vorgemerkt${b?`, ${b} Budgets angelegt`:""}.`);content()};
 }
+/* Budgetvorschläge: Monatsdurchschnitt des Vorjahres, einzeln übernehmbar */
+let vjList=[],vjOpen=false;const vjSubs=new Set();
+function prevYear(y){
+ const prev=String(+y-1),list=db.tx.filter(t=>t.date.startsWith(prev));
+ const m=list.map(t=>+t.date.slice(5,7)),months=m.length?Math.max(...m)-Math.min(...m)+1:0;
+ const map=new Map(),add=(type,cat,sub,v)=>{const k=type+"|"+cat+"|"+sub;const o=map.get(k)??map.set(k,{type,cat,sub,sum:0}).get(k);o.sum+=v};
+ for(const t of list){if(!t.cat||t.cat==="Umbuchung"||!t.amount)continue;add(sideOf(t.amount),t.cat,"",Math.abs(t.amount));if(t.sub)add(sideOf(t.amount),t.cat,t.sub,Math.abs(t.amount))}
+ return{prev,months,rows:[...map.values()]};
+}
+const vjYear=(x,months)=>Math.round(x.sum*12/months);
+function vjView(y){
+ const P=prevYear(y);vjList=[];
+ if(!P.rows.length)return`<p class="mut">Für Vorschläge fehlen Buchungen mit Kategorie aus ${P.prev}.</p>`;
+ const have=x=>(db.budgets||[]).find(b=>b.year===y&&b.type===x.type&&b.cat===x.cat&&b.sub===x.sub);
+ const row=x=>{const i=vjList.push(x)-1,o=have(x),avg=Math.round(x.sum/P.months);
+  return`<div class="vj"><b>${esc(x.sub||x.cat)}</b><span class="mut">${P.prev}: ${eur(x.sum)} · ⌀ ${eur(avg)} je Monat${o?" · Budget jetzt "+eur(o.amount):""}</span>
+  <div class="row"><input data-vv="${i}" inputmode="decimal" value="${dec(avg)}" aria-label="Budget je Monat für ${esc(x.sub||x.cat)}"><span class="mut">je Monat</span><button type="button" data-va="${i}">${o?"Ersetzen":"Übernehmen"}</button></div></div>`};
+ const block=(type,title)=>{const cats=P.rows.filter(x=>x.type===type&&!x.sub).sort((a,b)=>b.sum-a.sum);
+  return cats.length?`<h3>${title}</h3>${cats.map(c=>{const subs=P.rows.filter(x=>x.type===type&&x.cat===c.cat&&x.sub).sort((a,b)=>b.sum-a.sum),k=type+"|"+c.cat;
+   return row(c)+(subs.length?`<details class="vjs" data-vs="${esc(k)}" ${vjSubs.has(k)?"open":""}><summary class="mut">Unterkategorien (${subs.length})</summary>${subs.map(row).join("")}</details>`:"")}).join("")}`:""};
+ return`<details class="addbox" id="vj" ${vjOpen?"open":""}><summary class="btn">Vorschläge aus ${P.prev}</summary><p class="mut">Durchschnitt über ${P.months} Monat${P.months>1?"e":""} mit Daten. Das Jahresbudget ${y} ist der Monatswert × 12.</p>
+ ${block("o","Ausgaben")}${block("i","Einnahmen")}<div class="row"><button type="button" id="vjall">Alle fehlenden übernehmen</button></div></details>`;
+}
+function wireVj(el){
+ const box=$("vj");if(!box)return;
+ box.ontoggle=()=>vjOpen=box.open;
+ el.querySelectorAll("[data-vs]").forEach(d=>d.ontoggle=()=>d.open?vjSubs.add(d.dataset.vs):vjSubs.delete(d.dataset.vs));
+ const months=prevYear(bdYear).months;
+ const put=(x,amount)=>{const o=(db.budgets??=[]).find(b=>b.year===bdYear&&b.type===x.type&&b.cat===x.cat&&b.sub===x.sub);
+  if(o)o.amount=amount;else db.budgets.push({id:uid(),year:bdYear,type:x.type,cat:x.cat,sub:x.sub,amount})};
+ el.querySelectorAll("[data-va]").forEach(b=>b.onclick=()=>{const i=b.dataset.va,x=vjList[i],text=el.querySelector(`[data-vv="${i}"]`).value;
+  /* unverändert: exakt hochrechnen, damit keine Rundungscents entstehen */
+  const v=text===dec(Math.round(x.sum/months))?vjYear(x,months):Math.abs(money(text)||0)*12;
+  if(!v){say("Bitte einen Monatswert größer als 0 eingeben.");return}
+  put(x,v);save();say(`Budget ${x.sub||x.cat}: ${eur(v)} im Jahr.`);content()});
+ $("vjall").onclick=()=>{let n=0;
+  for(const x of vjList)if(!x.sub&&!(db.budgets||[]).some(b=>b.year===bdYear&&b.type===x.type&&b.cat===x.cat&&!b.sub)){put(x,vjYear(x,months));n++}
+  if(!n){say("Alle Kategorien haben schon ein Budget.");return}
+  save();say(`${n} Budgets übernommen.`);content()};
+}
 function budgetView(){
  const now=today().slice(0,4),years=[...new Set([...db.tx.map(t=>t.date.slice(0,4)),...(db.budgets||[]).map(b=>b.year),...(db.planned||[]).map(p=>p.date.slice(0,4)),now,String(+now+1)])].sort();
  if(!years.includes(bdYear))bdYear=today().slice(5,7)>="10"?String(+now+1):now;
@@ -1151,7 +1191,7 @@ function budgetView(){
  <p class="mut">Grundlage sind nur die geplanten Posten, nicht die Budgets.</p>
  ${block("o","Ausgaben")}${block("i","Einnahmen")}
  <details class="addbox"><summary class="btn">+ Budget</summary><form id="bf"><div class="grid"><label>Art<select name="type"><option value="o">Ausgaben</option><option value="i">Einnahmen</option></select></label><label>Betrag im Jahr (€)<input name="amount" inputmode="decimal" required></label>${catSelects("","")}</div><div class="row"><button class="p">Speichern</button></div></form></details>
- <div class="row"><button type="button" id="bcopy">Ist-Werte ${+y-1} als Budget übernehmen</button></div></div>
+ ${vjView(y)}</div>
  <div class="card"><h2>Geplante Posten</h2>
  ${recView(y)}
  <details class="addbox"><summary class="btn">+ Geplanter Posten</summary><form id="pf"><div class="grid"><label>Bezeichnung<input name="text" required></label><label>Art<select name="type"><option value="-1">Ausgabe</option><option value="1">Einnahme</option></select></label><label>Betrag (€)<input name="amount" inputmode="decimal" required></label><label>Fällig am<input type="date" name="date" required value="${y===now?today():y+"-01-15"}"></label><label>Wiederholen<select name="rep"><option value="0">einmalig</option><option value="1">monatlich</option><option value="3">vierteljährlich</option><option value="6">halbjährlich</option></select></label><label>Konto<select name="acc"><option value="">offen</option>${db.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></label>${catSelects("","")}</div><p class="mut">Wiederholungen werden bis zum 31.12. des Fälligkeitsjahres angelegt.</p><div class="row"><button class="p">Vormerken</button></div></form></details>
@@ -1163,7 +1203,7 @@ function wireBudget(el){
  const done=t=>{save();say(t);content()},sure=(b,q)=>{if(b.dataset.sure)return true;b.dataset.sure=1;b.textContent=q;return false};
  $("by").onchange=e=>{bdYear=e.target.value;content()};
  for(const f of[$("bf"),$("pf")])linkSelects(f);
- wireRec(el);
+ wireRec(el);wireVj(el);
  $("bf").onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),v=Math.abs(money(f.amount)||0);
   if(!v||!f.cat){say("Bitte Kategorie und Betrag angeben.");return}
   const sub=f.sub||"",o=(db.budgets??=[]).find(b=>b.year===bdYear&&b.type===f.type&&b.cat===f.cat&&b.sub===sub);
@@ -1173,11 +1213,6 @@ function wireBudget(el){
   const list=db.planned??=[],end=f.date.slice(0,4)+"-12-31";let n=0;
   for(let i=0;;i++){const d=addMonths(f.date,i*step);if(d>end)break;list.push({id:uid(),date:d,amount:v*+f.type,text:f.text.trim(),cat:f.cat,sub:f.sub||"",acc:f.acc,done:""});n++;if(!step)break}
   bdYear=f.date.slice(0,4);done(`${n} Posten vorgemerkt.`)};
- $("bcopy").onclick=()=>{const prev=String(+bdYear-1),m=new Map();
-  for(const t of db.tx)if(t.date.startsWith(prev)&&t.cat&&t.cat!=="Umbuchung"){const k=sideOf(t.amount)+"|"+t.cat;m.set(k,(m.get(k)||0)+Math.abs(t.amount))}
-  let n=0;for(const[k,v]of m){const type=k[0],cat=k.slice(2);
-   if(!(db.budgets??=[]).some(b=>b.year===bdYear&&b.type===type&&b.cat===cat&&!b.sub)){db.budgets.push({id:uid(),year:bdYear,type,cat,sub:"",amount:v});n++}}
-  n?done(`${n} Budgets aus ${prev} übernommen.`):say(`Keine neuen Werte aus ${prev} gefunden.`)};
  el.querySelectorAll("[data-bd]").forEach(b=>b.onclick=()=>{if(!sure(b,"Wirklich?"))return;db.budgets=db.budgets.filter(x=>x.id!==b.dataset.bd);done("Budget gelöscht.")});
  el.querySelectorAll("[data-pd]").forEach(b=>b.onclick=()=>{if(!sure(b,"Wirklich löschen?"))return;db.planned=db.planned.filter(x=>x.id!==b.dataset.pd);done("Posten gelöscht.")});
  el.querySelectorAll("[data-pm]").forEach(b=>b.onclick=()=>{const p=db.planned.find(x=>x.id===b.dataset.pm),t=db.tx.find(x=>x.id===b.dataset.tx);
