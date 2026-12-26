@@ -472,7 +472,7 @@ function render(){
 function go(id){cur=id;view="list";q="";onlyMissing=false;opened.clear();openDrill.clear();say("");render()}
 function content(){
  const F=filtered(),el=$("content"),atm=F.period.filter(isATM);
- rowsNow=new Map(F.period.map(t=>[t.id,t]));drill=new Map();
+ rowsNow=new Map(F.period.map(t=>[t.id,t]));drill=new Map();pairTransfers();
  let h=`<div class="stats"><div>Anfang<b>${eur(F.start)}</b></div><div>Einnahmen<b class="in">${eur(F.inc)}</b></div><div>Ausgaben<b class="out">${eur(Math.abs(F.out))}</b></div><div>Ende<b>${eur(F.end)}</b></div></div>${negWarn()}`;
  if(cur==="reports"){el.innerHTML=(repTab==="years"?"":h)+reports(F);wireReports(el);return}
  if(cur==="home"||view==="charts"){el.innerHTML=h+charts(F);wireDrill(el);drawLine(F);el.querySelector(".cols")?.scrollTo(1e9,0);
@@ -703,7 +703,7 @@ function wireDrill(el){
 const noText=t=>!(t.longtext||"").trim();
 const headline=t=>(t.longtext||"").replace(/^\s*Belegnummer\s*\d{4}-\d\d-\d{3}\s*/i,"").replace(/\s+/g," ").trim()||t.buchtext||t.party||t.kind||t.text;
 const txHTML=(t,withYear)=>`<details class="tx" data-id="${t.id}"><summary><span class="mut">${t.date.slice(8)}.${t.date.slice(5,7)}.${withYear?t.date.slice(2,4):""}</span>
- <span class="t"><b>${esc(headline(t))}</b><span class="mut">${noText(t)?`<em class="miss">⚠ Text fehlt</em>`:""}${fileList(t.files).length?"📎 ":""}${esc([isAll()?acc(t.acc).name:"",t.cat?t.cat+(t.sub?" / "+t.sub:""):"",...(t.tags||[]).map(g=>"#"+g),t.buchtext?t.party:t.purpose||t.kind].filter(Boolean).join(" · "))}</span></span>
+ <span class="t"><b>${esc(headline(t))}</b><span class="mut">${noText(t)?`<em class="miss">⚠ Text fehlt</em>`:""}${unpaired.has(t.id)?`<em class="miss">⚠ Gegenbuchung fehlt</em>`:""}${fileList(t.files).length?"📎 ":""}${esc([isAll()?acc(t.acc).name:"",t.cat?t.cat+(t.sub?" / "+t.sub:""):"",...(t.tags||[]).map(g=>"#"+g),t.buchtext?t.party:t.purpose||t.kind].filter(Boolean).join(" · "))}</span></span>
  <span class="a"><b class="${t.amount<0?"out":"in"}">${t.amount>0?"+":""}${eur(t.amount)}</b><span class="mut">${eur(t.bal)}</span></span></summary><div class="body"></div></details>`;
 /* Buchung in drei Bereichen */
 /* Beleg-Verweise: Web-Adresse, Pfad auf dem PC oder Pfad relativ zur index.html */
@@ -736,6 +736,7 @@ function fill(d){
  ${t.party?`<label class="ck"><input type="checkbox" name="sim"> Kategorie, Tags und Konten auch für gleiche Buchungen ohne Kategorie</label>`:""}
  <div class="row"><button class="p">Speichern</button>${acc(t.acc).type==="bank"&&!t.link?`<button type="button" data-c title="Nur bei Abhebung oder Bareinzahlung">→ Kasse</button>`:""}<button type="button" data-x>Löschen</button></div></form>`;
  const form=box.querySelector("form");linkSelects(form);
+ if(unpaired.has(t.id)){const w=document.createElement("div");w.className="warn";w.innerHTML=`<b>Gegenbuchung fehlt</b>${transferActions(t)}`;box.prepend(w);wireTransfer(w)}
  const p=(!t.cat||!counter(t))&&learner()(t);
  if(p){const w=document.createElement("div");w.className="warn";w.innerHTML=`Vorschlag: <b>${esc(sugText(p))}</b><br><span class="mut">wie ${p.n} frühere, ${esc(p.why)}</span><br><button type="button">Übernehmen</button>${simHTML(p)}`;
   w.querySelector("button").onclick=()=>{applySuggestion(p);save();lists();say("Vorschlag übernommen.");content()};form.prepend(w)}
@@ -827,11 +828,51 @@ function wireSuggest(el){
   l.forEach(applySuggestion);save();lists();say(`${l.length} Vorschläge übernommen.`);content()};
 }
 
+/* ---------- Umbuchungen: jede braucht eine Gegenbuchung in einem anderen Konto ---------- */
+let unpaired=new Set();
+function pairTransfers(){
+ const u=db.tx.filter(t=>t.cat==="Umbuchung"),byId=new Map(u.map(t=>[t.id,t])),done=new Set();
+ const fits=(a,b)=>a.acc!==b.acc&&a.amount===-b.amount;
+ for(const t of u){const o=byId.get(t.link);if(o&&fits(t,o)&&!done.has(t)&&!done.has(o))done.add(t).add(o)}
+ const ins=new Map();for(const t of u)if(t.amount>0&&!done.has(t))(ins.get(t.amount)??ins.set(t.amount,[]).get(t.amount)).push(t);
+ const c=[];for(const t of u)if(t.amount<0&&!done.has(t))for(const o of ins.get(-t.amount)||[])if(fits(t,o)&&days(t.date,o.date)<=5)c.push([days(t.date,o.date),t,o]);
+ c.sort((a,b)=>a[0]-b[0]||a[1].date.localeCompare(b[1].date));
+ for(const[,t,o]of c)if(!done.has(t)&&!done.has(o))done.add(t).add(o);
+ unpaired=new Set(u.filter(t=>!done.has(t)).map(t=>t.id));
+}
+const partners=t=>db.tx.filter(x=>x.acc!==t.acc&&x.amount===-t.amount&&days(x.date,t.date)<=10&&(x.cat!=="Umbuchung"||unpaired.has(x.id))).sort((a,b)=>days(a.date,t.date)-days(b.date,t.date)).slice(0,4);
+const transferActions=t=>`<div class="tr" data-t="${t.id}">${partners(t).map(x=>`<div class="sim"><b>Passt: ${esc(headline(x))}</b><span class="mut">${esc([dDE(x.date),acc(x.acc).name,eur(x.amount),x.cat||"ohne Kategorie"].join(" · "))}</span><span><button type="button" data-pair="${x.id}">Als Gegenbuchung verbinden</button></span></div>`).join("")||`<p class="mut">Keine passende Buchung in einem anderen Konto gefunden (± 10 Tage, gleicher Betrag).</p>`}
+ <div class="row"><select aria-label="Gegenkonto">${db.accounts.filter(a=>a.id!==t.acc).map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select><button type="button" data-mk>Gegenbuchung anlegen</button><button type="button" data-no>Ist keine Umbuchung</button></div></div>`;
+function wireTransfer(root){
+ root.querySelectorAll(".tr").forEach(box=>{
+  const t=db.tx.find(x=>x.id===box.dataset.t),done=m=>{save();say(m);render()};
+  box.querySelectorAll("[data-pair]").forEach(b=>b.onclick=()=>{const o=db.tx.find(x=>x.id===b.dataset.pair);
+   for(const[a,z]of[[t,o],[o,t]]){a.link=z.id;a.cat="Umbuchung";a.sub=a.sub&&catObj("Umbuchung")?.subs.includes(a.sub)?a.sub:""}
+   done("Buchungen verbunden.")});
+  const mk=box.querySelector("[data-mk]");
+  mk.onclick=()=>{const target=box.querySelector("select").value;if(!target)return;
+   if(!mk.dataset.sure){mk.dataset.sure=1;mk.textContent="Geld ist wirklich geflossen? Anlegen";return}
+   const id=uid(),text=(t.amount<0?"Umbuchung von ":"Umbuchung auf ")+acc(t.acc).name;
+   // src "book": ein späterer Bank-Import erkennt die Buchung wieder und legt sie nicht doppelt an
+   db.tx.push({id,acc:target,date:t.date,amount:-t.amount,text,raw:text,longtext:text,buchtext:text,cat:"Umbuchung",sub:"",beleg:t.beleg||"",link:t.id,src:"book",seq:Date.now()*1000});
+   t.link=id;done("Gegenbuchung angelegt.")};
+  box.querySelector("[data-no]").onclick=()=>{const o=db.tx.find(x=>x.id===t.link);if(o)delete o.link;delete t.link;t.cat=t.sub="";done("Kategorie Umbuchung entfernt. Bitte neu zuordnen.")};
+ });
+}
+function transferView(F){
+ const all=db.tx.filter(t=>t.cat==="Umbuchung"),open=F.period.filter(t=>unpaired.has(t.id)).reverse(),net=open.reduce((s,t)=>s+t.amount,0);
+ return`<div class="card"><h2>Umbuchungen prüfen</h2><p>${all.length-unpaired.size} von ${all.length} Umbuchungen haben eine Gegenbuchung.</p>
+ ${open.length?`<p class="mut">${open.length} ohne Gegenbuchung im Zeitraum, Saldo ${eur(net)}.</p>`:`<p class="in">✓ Im Zeitraum fehlt keine Gegenbuchung.</p>`}
+ ${open.slice(0,100).map(t=>`<div class="sugbox" style="padding:8px 0"><b>${esc(headline(t))}</b><div class="mut">${esc([dDE(t.date),acc(t.acc).name,eur(t.amount)].join(" · "))}</div>${transferActions(t)}</div>`).join("")}
+ ${open.length>100?`<p class="mut">Die ersten 100 werden angezeigt.</p>`:""}</div>`;
+}
+
 /* ---------- Berichte ---------- */
-let repTab="check",cmpA="",cmpB="",cmpKind="i";
+let repTab="check",cmpKind="i";const cmpOff=new Set();
 function checks(F){
  const l=F.period,dupBy=(key,ok)=>{const m=new Map();for(const t of l){const k=key(t);if(k)(m.get(k)??m.set(k,[]).get(k)).push(t)}return[...m.values()].filter(x=>x.length>1&&(!ok||ok(x))).flat()};
  return[
+  ["Umbuchung ohne Gegenbuchung",l.filter(t=>unpaired.has(t.id))],
   ["Text (ausführlich) fehlt",l.filter(noText)],
   ["Kategorie fehlt",l.filter(t=>!t.cat)],
   ["Soll- oder Habenkonto fehlt",l.filter(t=>!konten(t).soll||!konten(t).haben)],
@@ -853,25 +894,25 @@ function eventView(F){
 }
 /* Jahresvergleich über alle Konten, ohne Umbuchungen; unabhängig vom Zeitfilter */
 function yearView(){
- const years=[...new Set(db.tx.map(t=>t.date.slice(0,4)))].sort();
- if(!years.length)return`<p class="mut">Keine Buchungen.</p>`;
- if(!years.includes(cmpB))cmpB=years.at(-1);
- if(!cmpA)cmpA=String(cmpB-1);
- const real=db.tx.filter(t=>t.cat!=="Umbuchung"),of=y=>real.filter(t=>t.date.startsWith(y));
- const A=of(cmpA),B=of(cmpB),val=l=>{const s=sumOf(l);return cmpKind==="i"?s.i:cmpKind==="o"?s.o:s.i-s.o};
- const row=(n,a,b)=>`<tr><td>${esc(n)}</td><td class="n">${eur(a)}</td><td class="n">${eur(b)}</td><td class="n ${b-a<0?"out":""}">${b-a>0?"+":""}${eur(b-a)}</td></tr>`;
- const head=f=>`<div class="scroll"><table><tr><th>${f}</th><th class="n">${esc(cmpA)}</th><th class="n">${esc(cmpB)}</th><th class="n">Änderung</th></tr>`;
- const months=MON.map((n,i)=>{const m="-"+String(i+1).padStart(2,"0");return[n,val(A.filter(t=>t.date.slice(4,7)===m)),val(B.filter(t=>t.date.slice(4,7)===m))]});
- const cats=[...new Set([...A,...B].map(catKey))].sort(byName);
- const max=Math.max(1,...months.flatMap(m=>[Math.abs(m[1]),Math.abs(m[2])])),color=cmpKind==="o"?"--c-out":"--c-in";
- const sel=(id,v,list)=>`<select id="${id}">${list.map(([k,n])=>`<option value="${k}" ${k===v?"selected":""}>${n}</option>`).join("")}</select>`;
- const yl=[...new Set([...years,cmpA])].sort().map(y=>[y,y]);
- return`<div class="row">${sel("ya",cmpA,yl)} mit ${sel("yb",cmpB,yl)} ${sel("yk",cmpKind,[["i","Einnahmen"],["o","Ausgaben"],["d","Ergebnis"]])}</div>
- ${A.length?"":`<div class="warn">Für ${esc(cmpA)} gibt es noch keine Buchungen. Importiere das Kassenbuch des Jahres über ☰ Menü → Altes Kassenbuch importieren.</div>`}
- <div class="card"><h2>Monate im Vergleich</h2><div class="legend"><span><i style="background:var(--mut)"></i>${esc(cmpA)}</span><span><i style="background:var(${color})"></i>${esc(cmpB)}</span>${cmpKind==="d"?"<span>blasse Balken = Minus</span>":""}</div>
- <div class="cols">${months.map(([n,a,b])=>`<div class="col" tabindex="0" data-tip="${n}&#10;${cmpA}: ${eur(a)}&#10;${cmpB}: ${eur(b)}"><div class="pair"><span style="height:${Math.abs(a)/max*100}%;background:var(--mut);opacity:${a<0?.35:1}"></span><span style="height:${Math.abs(b)/max*100}%;background:var(${color});opacity:${b<0?.35:1}"></span></div>${n}</div>`).join("")}</div>
- ${head("Monat")}${months.map(m=>row(...m)).join("")}${row("Summe",val(A),val(B))}</table></div></div>
- <div class="card"><h2>Kategorien im Vergleich</h2>${head("Kategorie")}${cats.map(c=>row(c,val(A.filter(t=>catKey(t)===c)),val(B.filter(t=>catKey(t)===c)))).join("")}${row("Summe",val(A),val(B))}</table></div></div>`;
+ const all=[...new Set(db.tx.map(t=>t.date.slice(0,4)))].sort();
+ if(!all.length)return`<p class="mut">Keine Buchungen.</p>`;
+ const years=all.filter(y=>!cmpOff.has(y)),real=db.tx.filter(t=>t.cat!=="Umbuchung"),by=new Map(years.map(y=>[y,real.filter(t=>t.date.startsWith(y))]));
+ const val=l=>{const s=sumOf(l);return cmpKind==="i"?s.i:cmpKind==="o"?s.o:s.i-s.o};
+ const pick=`<div class="row">${all.map(y=>`<label class="chip"><input type="checkbox" data-y="${y}" ${cmpOff.has(y)?"":"checked"}>${y}</label>`).join("")}<select id="yk" aria-label="Wert">${[["i","Einnahmen"],["o","Ausgaben"],["d","Ergebnis"]].map(([k,n])=>`<option value="${k}" ${k===cmpKind?"selected":""}>${n}</option>`).join("")}</select></div>`;
+ if(!years.length)return pick+`<p class="mut">Bitte mindestens ein Jahr wählen.</p>`;
+ const last=years.length>1;
+ const table=(first,rows)=>`<div class="scroll"><table><tr><th>${first}</th>${years.map(y=>`<th class="n">${y}</th>`).join("")}${last?`<th class="n">Änderung zu ${years.at(-2)}</th>`:""}</tr>${rows.map(([n,v])=>{const d=last?v.at(-1)-v.at(-2):0;return`<tr><td>${esc(n)}</td>${v.map(x=>`<td class="n">${eur(x)}</td>`).join("")}${last?`<td class="n ${d<0?"out":""}">${d>0?"+":""}${eur(d)}</td>`:""}</tr>`}).join("")}</table></div>`;
+ const months=MON.map((n,i)=>[n,years.map(y=>val(by.get(y).filter(t=>+t.date.slice(5,7)===i+1)))]);
+ const cats=[...new Set([...by.values()].flat().map(catKey))].sort(byName).map(c=>[c,years.map(y=>val(by.get(y).filter(t=>catKey(t)===c)))]);
+ const sum=["Summe",years.map(y=>val(by.get(y)))];
+ const sums=years.map(y=>sumOf(by.get(y))),top=Math.max(1,...sums.flatMap(s=>[s.i,s.o])),max=Math.max(1,...months.flatMap(m=>m[1].map(Math.abs))),color=cmpKind==="o"?"--c-out":"--c-in";
+ const bar=(v,m,c)=>`<span style="height:${Math.abs(v)/m*100}%;background:var(${c});opacity:${v<0?.35:1}"></span>`;
+ return pick+`<div class="card"><h2>Jahressummen</h2><div class="legend"><span><i style="background:var(--c-in)"></i>Einnahmen</span><span><i style="background:var(--c-out)"></i>Ausgaben</span></div>
+ <div class="cols">${years.map((y,i)=>`<div class="col" tabindex="0" data-tip="${y}&#10;Einnahmen ${eur(sums[i].i)}&#10;Ausgaben ${eur(sums[i].o)}&#10;Ergebnis ${eur(sums[i].i-sums[i].o)}"><div class="pair">${bar(sums[i].i,top,"--c-in")}${bar(sums[i].o,top,"--c-out")}</div>${y}</div>`).join("")}</div></div>
+ <div class="card"><h2>Monate je Jahr</h2><p class="mut">Gleicher Maßstab für alle Jahre.${cmpKind==="d"?" Blasse Balken = Minus.":""}</p>
+ ${years.map((y,i)=>`<b>${y}</b><div class="cols">${months.map(([n,v])=>`<div class="col" style="flex-basis:18px" tabindex="0" data-tip="${n} ${y}&#10;${eur(v[i])}"><div class="pair" style="height:70px">${bar(v[i],max,color)}</div>${n}</div>`).join("")}</div>`).join("")}
+ ${table("Monat",[...months,sum])}</div>
+ <div class="card"><h2>Kategorien im Vergleich</h2>${table("Kategorie",[...cats,sum])}</div>`;
 }
 /* Kassenbericht: dieselben Tabellen am Bildschirm und in der Datei */
 function reportBody(F){
@@ -880,7 +921,7 @@ function reportBody(F){
  const accRows=db.accounts.map(a=>{const all=db.tx.filter(t=>t.acc===a.id),s=a.open+all.filter(t=>t.date<start).reduce((n,t)=>n+t.amount,0),p=all.filter(t=>t.date>=start&&t.date<=end),x=sumOf(p);return{n:a.name,s,i:x.i,o:x.o,e:s+x.i-x.o}});
  const sum=k=>accRows.reduce((n,r)=>n+r[k],0);
  const table=(title,first,rows,l)=>`<h3>${title}</h3><table>${th([first,"Einnahmen","Ausgaben","Ergebnis"])}${rows.map(([n,x])=>{const s=sumOf(x);return`<tr><td>${esc(n)}</td>${td(s.i)}${td(s.o)}${td(s.i-s.o)}</tr>`}).join("")}${(()=>{const s=sumOf(l);return`<tr><th>Summe</th><th class="n">${eur(s.i)}</th><th class="n">${eur(s.o)}</th><th class="n">${eur(s.i-s.o)}</th></tr>`})()}</table>`;
- const ev=F.real.filter(t=>t.event),open=checks(F).filter(([,l],i)=>i<4&&l.length),net=transferNet(F);
+ const ev=F.real.filter(t=>t.event),open=checks(F).filter(([,l],i)=>i<5&&l.length),net=transferNet(F);
  return`<p>Zeitraum: ${lo?periodName():"keine Buchungen"} · Stand ${dDE(today())}</p>
  <h3>Kontostände</h3><table>${th(["Konto","Anfang","Zugänge","Abgänge","Ende"])}${accRows.map(r=>`<tr><td>${esc(r.n)}</td>${td(r.s)}${td(r.i)}${td(r.o)}${td(r.e)}</tr>`).join("")}<tr><th>Gesamt</th>${["s","i","o","e"].map(k=>`<th class="n">${eur(sum(k))}</th>`).join("")}</tr></table>
  <p><small>Zugänge und Abgänge je Konto enthalten Umbuchungen. Die folgenden Tabellen enthalten sie nicht.</small></p>
@@ -895,17 +936,17 @@ function reportFile(){
 <h2>Kassenbericht ${esc(db.org||"")}</h2>${reportBody(F)}<div class="sig"><div>Datum, Kassenwart</div><div>Datum, Kassenprüfer 1</div><div>Datum, Kassenprüfer 2</div></div></html>`,"text/html");
 }
 function reports(F){
- const tabs=[["check","Prüfliste"],["sug","Vorschläge"],["report","Kassenbericht"],["events","Veranstaltungen"],["years","Jahresvergleich"]];
+ const tabs=[["check","Prüfliste"],["sug","Vorschläge"],["tr","Umbuchungen"],["report","Kassenbericht"],["events","Veranstaltungen"],["years","Jahresvergleich"]];
  return`<div class="row seg">${tabs.map(([k,n])=>`<button data-r="${k}" class="${repTab===k?"on":""}">${n}</button>`).join("")}</div>`+
-  (repTab==="check"?checkView(F):repTab==="sug"?suggestView(F):repTab==="events"?eventView(F):repTab==="years"?yearView():
+  (repTab==="check"?checkView(F):repTab==="sug"?suggestView(F):repTab==="tr"?transferView(F):repTab==="events"?eventView(F):repTab==="years"?yearView():
   `<div class="card"><div class="grid"><label>Vereinsname<input id="org" value="${esc(db.org||"")}"></label></div><div class="row"><button class="p" id="rf">Bericht speichern (zum Drucken)</button></div><div class="scroll rep">${reportBody(F)}</div></div>`);
 }
 function wireReports(el){
  el.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{repTab=b.dataset.r;content()});
  wireDrill(el);wireSuggest(el);
  el.querySelectorAll("[data-tip]").forEach(c=>{c.onpointermove=c.onpointerdown=c.onfocus=e=>tip(e,c.dataset.tip);c.onpointerleave=c.onblur=()=>tip()});
- if($("ya"))$("ya").onchange=e=>{cmpA=e.target.value;content()};
- if($("yb"))$("yb").onchange=e=>{cmpB=e.target.value;content()};
+ el.querySelectorAll("[data-y]").forEach(c=>c.onchange=()=>{c.checked?cmpOff.delete(c.dataset.y):cmpOff.add(c.dataset.y);content()});
+ wireTransfer(el);
  if($("yk"))$("yk").onchange=e=>{cmpKind=e.target.value;content()};
  if($("org"))$("org").onchange=e=>{db.org=e.target.value.trim();save()};
  if($("rf"))$("rf").onclick=reportFile;
