@@ -55,6 +55,7 @@ summary.hbar>span:first-child::before{content:"▸ ";color:var(--mut)}details[op
 .col{white-space:nowrap}
 .miss{font-style:normal;background:var(--warn);color:var(--ink);border-radius:4px;padding:0 5px;margin-right:5px}
 .crow{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);list-style:none}summary.crow>span:first-child::before{content:"▸ ";color:var(--mut)}details[open]>summary.crow>span:first-child::before{content:"▾ "}.rep h3{margin-top:14px}
+label.sug{flex-direction:row;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);color:var(--ink);font-size:.88rem;cursor:pointer}label.sug>span{min-width:0;overflow-wrap:anywhere}label.sug>span>*{display:block}
 </style>
 </head>
 <body>
@@ -281,6 +282,8 @@ function importDialog(a,text){
     const mine=a.open+db.tx.filter(t=>t.acc===a.id&&t.date<=end.date).reduce((s,t)=>s+t.amount,0);
     msg+=mine===target?` Kontostand stimmt mit der Bank überein: ${eur(target)}.`:` Achtung: Kassenbuch ${eur(mine)}, Bank ${eur(target)} am ${dDE(end.date)}. Bitte Anfangsbestand und Lücken prüfen.`;
    }
+   const sg=learner(),k=db.tx.filter(t=>t.acc===a.id).filter(t=>sg(t)).length;
+   if(k)msg+=` ${k} Zuordnungsvorschläge warten unter Berichte → Vorschläge.`;
    say(msg)};
  }
  draw();
@@ -696,6 +699,9 @@ function fill(d){
  ${t.party?`<label class="ck"><input type="checkbox" name="sim"> Kategorie, Tags und Konten auch für gleiche Buchungen ohne Kategorie</label>`:""}
  <div class="row"><button class="p">Speichern</button>${acc(t.acc).type==="bank"&&!t.link?`<button type="button" data-c title="Nur bei Abhebung oder Bareinzahlung">→ Kasse</button>`:""}<button type="button" data-x>Löschen</button></div></form>`;
  const form=box.querySelector("form");linkSelects(form);
+ const p=(!t.cat||!counter(t))&&learner()(t);
+ if(p){const w=document.createElement("div");w.className="warn";w.innerHTML=`Vorschlag: <b>${esc(sugText(p))}</b><br><span class="mut">wie ${p.n} frühere, ${esc(p.why)}</span><br><button type="button">Übernehmen</button>`;
+  w.querySelector("button").onclick=()=>{applySuggestion(p);save();lists();say("Vorschlag übernommen.");content()};form.prepend(w)}
  form.onsubmit=e=>{e.preventDefault();const data=new FormData(form),f=Object.fromEntries(data);
   const sim=f.sim?db.tx.filter(x=>x!==t&&x.acc===t.acc&&!x.cat&&x.party===t.party&&x.kind===t.kind&&Math.sign(x.amount)===Math.sign(t.amount)):[];
   for(const n of["beleg","note","files","cat",...BOOKF.map(x=>x[0])])t[n]=(f[n]??"").trim();
@@ -709,6 +715,74 @@ function fill(d){
   const o=db.tx.find(x=>x.id===t.link);
   if(o){if(t.src==="link"){delete o.link;o.cat=""}else if(o.src==="link")db.tx=db.tx.filter(x=>x!==o);else delete o.link}
   db.tx=db.tx.filter(x=>x!==t);opened.delete(t.id);save();render()};
+}
+
+/* ---------- Zuordnungsvorschläge aus früheren Buchungen ---------- */
+const STOP=new Set("sepa iban bic securego plus eur der die das und von vom für fuer mit per ref mandat basislastschrift überweisung gutschr belegnummer".split(" "));
+const counter=t=>{const k=konten(t);return t.amount>0?k.haben:k.soll};
+function features(t){
+ return{t,iban:t.iban||"",party:(t.party||"").toLowerCase().trim(),w:new Set([...words([t.purpose,t.buchtext,t.longtext||(t.party?"":t.text)].join(" "))].filter(x=>!STOP.has(x)))};
+}
+function learner(){
+ const train=db.tx.filter(t=>t.cat).map(features),own=new Set(db.accounts.map(a=>a.iban).filter(Boolean));
+ return c=>{
+  if(c.cat&&counter(c))return null;
+  const f=features(c),hits=[];
+  for(const x of train){
+   const t=x.t;if(t===c||Math.sign(t.amount)!==Math.sign(c.amount)||(c.cat&&t.cat!==c.cat))continue;
+   let s=0;const why=[];
+   if(f.iban&&f.iban===x.iban&&!own.has(f.iban)){s+=3;why.push("gleiche IBAN")}
+   if(f.party&&f.party===x.party){s+=2.5;why.push("gleicher Name")}
+   let same=0;for(const w of f.w)if(x.w.has(w))same++;
+   const sim=same?same/(f.w.size+x.w.size-same):0;
+   if(sim>=.2){s+=6*sim;why.push("ähnlicher Text")}
+   if(t.amount===c.amount){s+=1;why.push("gleicher Betrag")}
+   if(c.kind&&c.kind===t.kind)s+=.5;
+   if(s>=4)hits.push({s,t,why});
+  }
+  if(!hits.length)return null;
+  hits.sort((a,b)=>b.s-a.s);
+  const top=hits.filter(h=>h.s>=hits[0].s-1.5).slice(0,25),groups=new Map();let all=0;
+  for(const h of top){const k=[h.t.cat,h.t.sub||"",counter(h.t)].join("|"),g=groups.get(k)??groups.set(k,{w:0,l:[]}).get(k);g.w+=h.s;g.l.push(h);all+=h.s}
+  const best=[...groups.values()].sort((a,b)=>b.w-a.w)[0],share=best.w/all;
+  if(share<.8)return null; // uneindeutig: lieber kein Vorschlag
+  const ex=best.l[0].t,common=get=>{const v=get(ex);return best.l.every(h=>get(h.t)===v)?v:""};
+  const tags=(ex.tags||[]).filter(g=>best.l.every(h=>h.t.tags?.includes(g)));
+  const p={c,cat:ex.cat,sub:ex.sub||"",konto:counter(ex),event:common(t=>t.event||""),tags,n:best.l.length,why:best.l[0].why.join(", ")};
+  p.sure=share>=.95&&(p.n>=2||best.l[0].s>=7);
+  const adds=!c.cat||(p.konto&&!counter(c));
+  return adds?p:null;
+ };
+}
+/* füllt nur leere Felder */
+function applySuggestion(p){
+ const c=p.c,side=c.amount>0?"haben":"soll";
+ const konto=p.konto&&!counter(c)?p.konto:"";
+ c.cat||=p.cat;if(c.cat===p.cat)c.sub||=p.sub;
+ c.event||=p.event;if(p.tags.length)c.tags=[...new Set([...(c.tags||[]),...p.tags])];
+ if(konto||(p.konto&&counter(c)!==p.konto&&!c[side]))c[side]=p.konto;
+}
+const sugText=p=>[p.cat+(p.sub?" / "+p.sub:""),p.konto&&"Konto "+p.konto,p.event,...p.tags.map(g=>"#"+g)].filter(Boolean).join(" · ");
+const unchecked=new Set(),checked=new Set();
+let sugNow=[];
+function suggestView(F){
+ const suggest=learner(),open=F.period.filter(t=>!t.cat||!counter(t));
+ sugNow=[...open].reverse().map(t=>suggest(db.tx.find(x=>x.id===t.id))).filter(Boolean);
+ const on=p=>checked.has(p.c.id)||(p.sure&&!unchecked.has(p.c.id)),shown=sugNow.slice(0,200);
+ return`<div class="card"><h2>Vorschläge</h2><p class="mut">${open.length} Buchungen ohne Kategorie oder Gegenkonto, ${sugNow.length} mit Vorschlag. Sichere Vorschläge sind angehakt. Es werden nur leere Felder gefüllt.</p>
+ ${shown.length?`<div class="row"><button class="p" id="sgo">Ausgewählte übernehmen (${shown.filter(on).length})</button><button id="sall">Alle wählen</button><button id="snone">Keine</button></div>`:""}
+ ${shown.map(p=>`<label class="sug"><input type="checkbox" data-s="${p.c.id}" ${on(p)?"checked":""}><span><b>${esc(headline(p.c))}</b><span class="mut">${dDE(p.c.date)} · ${esc(acc(p.c.acc).name)} · ${eur(p.c.amount)}</span><span>→ ${esc(sugText(p))}</span><span class="mut">${p.sure?"sicher":"bitte prüfen"}: wie ${p.n} frühere, ${esc(p.why)}</span></span></label>`).join("")}
+ ${sugNow.length>200?`<p class="mut">Die ersten 200 werden angezeigt. Nach dem Übernehmen folgen die nächsten.</p>`:""}</div>`;
+}
+function wireSuggest(el){
+ const boxes=[...el.querySelectorAll("[data-s]")];
+ const set=(id,v)=>{(v?checked:unchecked).add(id);(v?unchecked:checked).delete(id)};
+ const count=()=>{if($("sgo"))$("sgo").textContent=`Ausgewählte übernehmen (${boxes.filter(b=>b.checked).length})`};
+ boxes.forEach(b=>b.onchange=()=>{set(b.dataset.s,b.checked);count()});
+ for(const[id,v]of[["sall",true],["snone",false]])if($(id))$(id).onclick=()=>{boxes.forEach(b=>{b.checked=v;set(b.dataset.s,v)});count()};
+ if($("sgo"))$("sgo").onclick=()=>{
+  const ids=new Set(boxes.filter(b=>b.checked).map(b=>b.dataset.s)),l=sugNow.filter(p=>ids.has(p.c.id));
+  l.forEach(applySuggestion);save();lists();say(`${l.length} Vorschläge übernommen.`);content()};
 }
 
 /* ---------- Berichte ---------- */
@@ -779,14 +853,14 @@ function reportFile(){
 <h2>Kassenbericht ${esc(db.org||"")}</h2>${reportBody(F)}<div class="sig"><div>Datum, Kassenwart</div><div>Datum, Kassenprüfer 1</div><div>Datum, Kassenprüfer 2</div></div></html>`,"text/html");
 }
 function reports(F){
- const tabs=[["check","Prüfliste"],["report","Kassenbericht"],["events","Veranstaltungen"],["years","Jahresvergleich"]];
+ const tabs=[["check","Prüfliste"],["sug","Vorschläge"],["report","Kassenbericht"],["events","Veranstaltungen"],["years","Jahresvergleich"]];
  return`<div class="row seg">${tabs.map(([k,n])=>`<button data-r="${k}" class="${repTab===k?"on":""}">${n}</button>`).join("")}</div>`+
-  (repTab==="check"?checkView(F):repTab==="events"?eventView(F):repTab==="years"?yearView():
+  (repTab==="check"?checkView(F):repTab==="sug"?suggestView(F):repTab==="events"?eventView(F):repTab==="years"?yearView():
   `<div class="card"><div class="grid"><label>Vereinsname<input id="org" value="${esc(db.org||"")}"></label></div><div class="row"><button class="p" id="rf">Bericht speichern (zum Drucken)</button></div><div class="scroll rep">${reportBody(F)}</div></div>`);
 }
 function wireReports(el){
  el.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{repTab=b.dataset.r;content()});
- wireDrill(el);
+ wireDrill(el);wireSuggest(el);
  el.querySelectorAll("[data-tip]").forEach(c=>{c.onpointermove=c.onpointerdown=c.onfocus=e=>tip(e,c.dataset.tip);c.onpointerleave=c.onblur=()=>tip()});
  if($("ya"))$("ya").onchange=e=>{cmpA=e.target.value;content()};
  if($("yb"))$("yb").onchange=e=>{cmpB=e.target.value;content()};
