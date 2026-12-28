@@ -63,7 +63,7 @@ label.sug{flex-direction:row;gap:8px;align-items:flex-start;padding:8px 0;border
 </head>
 <body>
 <main>
-<header><h1>Kassenbuch <span class="mut">Version 30 · 28.12.2026</span></h1>
+<header><h1>Kassenbuch <span class="mut">Version 31 · 28.12.2026</span></h1>
 <button id="undo" hidden style="margin-left:auto;margin-right:6px"></button><details class="menu"><summary class="btn" aria-label="Menü">☰ Menü</summary><div>
 <button id="bHelp">ⓘ Erklärungen</button><button id="bAcc">+ Konto</button><button id="bMaster">Stammdaten</button><button id="bBook">Altes Kassenbuch importieren</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
 </div></details>
@@ -127,7 +127,7 @@ function guardLocked(prev){
 function save(meta){
  if(!loaded)return writing;
  statusCache=null;
- if(!meta){const prev=lastJSON;
+ if(!meta){migrateKb(db.tx);const prev=lastJSON;
   if(prev){const n=guardLocked(JSON.parse(prev));
    if(n)setTimeout(()=>{render();say(`🔒 Bis ${db.lockedUntil} ist abgeschlossen: ${n} Änderung(en) daran wurden verworfen. Alles andere ist gespeichert.`)},0)}
   allowLocked=false;db.dirty=(db.dirty||0)+1;lastJSON=JSON.stringify(db);if(prev){undoStack.push(prev);if(undoStack.length>10)undoStack.shift()}}
@@ -147,6 +147,8 @@ async function load(){
   if(!data){const s=localStorage.getItem(KEY);if(s)data=JSON.parse(s)}
   if(data)db=data;
   loaded=true;syncMaster();
+ const moved=migrateKb(db.tx);
+ if(moved){await save(true);setTimeout(()=>say(`${moved} Belegnummern aus dem Text in das Feld „Belegnummer“ übertragen.`),0)}
   if(idb&&fromOld&&data)await save(true);
   lastJSON=JSON.stringify(db);
   if(!idb)storeWarn("Dieser Browser bietet nur wenig Speicher. Bitte nach jedem Import eine Sicherung speichern.");
@@ -378,7 +380,7 @@ function filtered(){
  const inc=real.reduce((s,t)=>s+Math.max(t.amount,0),0),out=real.reduce((s,t)=>s+Math.min(t.amount,0),0);
  const end=start+period.reduce((s,t)=>s+t.amount,0);
  const n=q.toLowerCase();
- return{start,end,inc,out,real,period,rows:period.filter(t=>!onlyMissing||noText(t)).filter(t=>!n||[t.text,t.files,...(t.tags||[]),t.buchtext,t.longtext,t.event,t.party,t.cat,t.sub,t.beleg,t.note,t.kind,t.iban,dDE(t.date),dec(Math.abs(t.amount)),konten(t).soll,konten(t).haben].join(" ").toLowerCase().includes(n))};
+ return{start,end,inc,out,real,period,rows:period.filter(t=>!onlyMissing||noText(t)).filter(t=>!n||[t.text,t.files,...(t.tags||[]),t.buchtext,t.longtext,t.event,t.party,t.cat,t.sub,t.beleg,t.kb,t.note,t.kind,t.iban,dDE(t.date),dec(Math.abs(t.amount)),konten(t).soll,konten(t).haben].join(" ").toLowerCase().includes(n))};
 }
 const title=()=>isAll()?"Alle Konten":acc(cur).name;
 const periodName=()=>fFrom||fTo?[fFrom&&"von "+dDE(fFrom),fTo&&"bis "+dDE(fTo)].filter(Boolean).join(" "):!fYear?"Gesamter Zeitraum":(fMonth?fMonth+"/":"")+fYear;
@@ -491,10 +493,11 @@ function render(){
  if($("cf"))$("cf").onsubmit=e=>{e.preventDefault();const v=money($("cb").value);
   if(!v){say("Bitte einen Betrag größer als 0 eingeben.");return}
   const d=$("cd").value,g=$("cg").value.trim();let beleg=nrNorm($("cn").value),long=$("cl").value.trim();
-  if(beleg&&nrB(beleg)&&!kbOf(long))long=setKb(long,nextNr("kb",d));
-  if(!beleg){beleg=nextNr("beleg",d)+(kbOf(long)?"-B":"")}
-  const bad=nrError(null,beleg,long);if(bad){say(bad);return}
-  db.tx.push({id:uid(),acc:"kasse",date:d,amount:Math.abs(v)*+$("ck").value,text:$("ct").value.trim(),cat:$("cf").elements.cat.value,sub:$("cf").elements.sub.value,tags:new FormData($("cf")).getAll("tag"),beleg,event:$("cv").value.trim(),longtext:long,src:"man",seq:Date.now()*1000,...(g?{[$("ck").value==="1"?"haben":"soll"]:g}:{})});
+  let kb=kbOf(long);if(kb)long=stripKb(long);
+  if(beleg&&nrB(beleg)&&!kb)kb=nextNr("kb",d);
+  if(!beleg){beleg=nextNr("beleg",d)+(kb?"-B":"")}
+  const bad=nrError(null,beleg,kb);if(bad){say(bad);return}
+  db.tx.push({id:uid(),acc:"kasse",date:d,amount:Math.abs(v)*+$("ck").value,text:$("ct").value.trim(),cat:$("cf").elements.cat.value,sub:$("cf").elements.sub.value,tags:new FormData($("cf")).getAll("tag"),beleg,kb,event:$("cv").value.trim(),longtext:long,src:"man",seq:Date.now()*1000,...(g?{[$("ck").value==="1"?"haben":"soll"]:g}:{})});
   if((fYear&&!d.startsWith(fYear+(fMonth?"-"+fMonth:"")))||(fFrom&&d<fFrom)||(fTo&&d>fTo))fYear=fMonth=fFrom=fTo="";q="";say("Gebucht.");save();render()};
  if($("sy")){
  $("sy").onchange=e=>{fYear=e.target.value;fMonth=fFrom=fTo="";render()};
@@ -754,8 +757,13 @@ const nrNorm=v=>nrBase(v)?nrBase(v)+(nrB(v)?"-B":""):(v||"").trim();
 const KB=/(?:^\s*|belegnummer\s*:?\s*)(\d{4}-(?:0[1-9]|1[0-2])-\d{3})(?!\d)/i;
 const kbOf=text=>KB.exec(text||"")?.[1]||"";
 const stripKb=text=>(text||"").replace(/^\s*(?:belegnummer\s*:?\s*)?\d{4}-(?:0[1-9]|1[0-2])-\d{3}(?!\d)\s*|belegnummer\s*:?\s*\d{4}-\d\d-\d{3}\s*/i,"");
-const setKb=(text,nr)=>{const rest=stripKb(text);return nr?"Belegnummer "+nr+(rest?"\n"+rest:""):rest};
-const SERIES={beleg:t=>nrBase(t.beleg),kb:t=>kbOf(t.longtext)};
+/* überträgt Nummern aus dem Text ins eigene Feld; ein gefülltes Feld hat Vorrang */
+function migrateKb(list){
+ let n=0;
+ for(const t of list){const nr=kbOf(t.longtext);if(!nr)continue;if(!t.kb)t.kb=nr;t.longtext=stripKb(t.longtext).trim();n++}
+ return n;
+}
+const SERIES={beleg:t=>nrBase(t.beleg),kb:t=>t.kb||""};
 function nextNr(kind,date,self){
  const month=date.slice(0,7)+"-";let max=0;
  for(const t of db.tx){if(t===self)continue;const v=SERIES[kind](t);if(v.startsWith(month))max=Math.max(max,+v.slice(8))}
@@ -764,22 +772,22 @@ function nextNr(kind,date,self){
 const usedBy=(kind,nr,self)=>db.tx.find(t=>t!==self&&SERIES[kind](t)===nr);
 const where=t=>`${dDE(t.date)}, ${headline(t).slice(0,40)}`;
 /* prüft nur Nummern, die neu oder geändert sind: alte Fehler blockieren keine anderen Änderungen */
-function nrError(self,beleg,longtext,field){
- const b=nrNorm(beleg),k=kbOf(longtext),bNew=b!==nrNorm(self?.beleg),kNew=k!==kbOf(self?.longtext);
- if(field&&field.trim()!==k)return"Die Belegnummer muss JJJJ-MM-NNN sein.";
+function nrError(self,beleg,kb){
+ const b=nrNorm(beleg),k=(kb||"").trim(),bNew=b!==nrNorm(self?.beleg),kNew=k!==(self?.kb||"");
+ if(kNew&&k&&!/^\d{4}-(0[1-9]|1[0-2])-\d{3}$/.test(k))return"Die Belegnummer muss JJJJ-MM-NNN sein.";
  if(bNew&&b){if(!nrBase(b))return"Die Beleg-Nr. muss JJJJ-MM-NNN oder JJJJ-MM-NNN-B sein.";const o=usedBy("beleg",nrBase(b),self);if(o)return`Beleg-Nr. ${nrBase(b)} ist schon vergeben (${where(o)}).`}
  if(kNew&&k){const o=usedBy("kb",k,self);if(o)return`Belegnummer ${k} ist schon vergeben (${where(o)}).`}
  if((kNew&&k||bNew&&k)&&!nrB(b))return"Eine Belegnummer gibt es nur zu einer Beleg-Nr. mit -B.";
  return"";
 }
 const marked=t=>[t.mark1,t.mark2].some(v=>v==="✓"||v==="✗");
-const needsNr=t=>!isLocked(t)&&(!t.beleg||(nrBase(t.beleg)&&((nrB(t.beleg)&&!kbOf(t.longtext))||(!nrB(t.beleg)&&(marked(t)||kbOf(t.longtext))))));
+const needsNr=t=>!isLocked(t)&&(!t.beleg||(nrBase(t.beleg)&&((nrB(t.beleg)&&!t.kb)||(!nrB(t.beleg)&&(marked(t)||t.kb)))));
 function assignNumbers(list){
  let n=0;
  for(const t of[...list].filter(needsNr).sort(byTime)){
-  const b=nrB(t.beleg)||marked(t)||!!kbOf(t.longtext);
+  const b=nrB(t.beleg)||marked(t)||!!t.kb;
   t.beleg=(nrBase(t.beleg)||nextNr("beleg",t.date,t))+(b?"-B":"");
-  if(b&&!kbOf(t.longtext))t.longtext=setKb(t.longtext,nextNr("kb",t.date,t));
+  if(b&&!t.kb)t.kb=nextNr("kb",t.date,t);
   n++;
  }
  return n;
@@ -807,18 +815,18 @@ function monthOrder(month){
  for(const t of l){if(done.has(t.id))continue;out.push(t);done.add(t.id);const p=partner(t);if(p){out.push(p);done.add(p.id)}}
  return out;
 }
-const hasReceipt=t=>nrB(t.beleg)||marked(t)||!!kbOf(t.longtext);
+const hasReceipt=t=>nrB(t.beleg)||marked(t)||!!t.kb;
 /* Soll-Nummern eines Monats */
 function expectedNr(month){
  const m=new Map();let n=0,k=0;const p=x=>month+"-"+String(x).padStart(3,"0");
  for(const t of monthOrder(month)){const b=hasReceipt(t);m.set(t.id,{t,beleg:p(++n)+(b?"-B":""),kb:b?p(++k):""})}
  return m;
 }
-const nrChanges=month=>[...expectedNr(month).values()].filter(e=>nrNorm(e.t.beleg)!==e.beleg||kbOf(e.t.longtext)!==e.kb);
+const nrChanges=month=>[...expectedNr(month).values()].filter(e=>nrNorm(e.t.beleg)!==e.beleg||(e.t.kb||"")!==e.kb);
 function renumber(month){
  if(month+"-01"<=lockEnd())return 0;
  const l=nrChanges(month);
- for(const e of l){e.t.beleg=e.beleg;if(kbOf(e.t.longtext)!==e.kb)e.t.longtext=setKb(e.t.longtext,e.kb)}
+ for(const e of l){e.t.beleg=e.beleg;e.t.kb=e.kb}
  return l.length;
 }
 /* rot: falsche Nummer, gelb: Angaben fehlen */
@@ -829,7 +837,7 @@ function status(){
  for(const t of db.tx)for(const k of["beleg","kb"]){const v=SERIES[k](t);if(v)count[k].set(v,(count[k].get(v)||0)+1)}
  for(const month of new Set(db.tx.map(t=>t.date.slice(0,7))))for(const[id,e]of expectedNr(month))want.set(id,e);
  for(const t of db.tx){
-  const red=[],yellow=[],b=nrBase(t.beleg),k=kbOf(t.longtext),w=want.get(t.id),open=!isLocked(t);
+  const red=[],yellow=[],b=nrBase(t.beleg),k=t.kb||"",w=want.get(t.id),open=!isLocked(t);
   if(t.beleg&&!b)red.push("Beleg-Nr. hat ein falsches Format");
   if(b&&count.beleg.get(b)>1)red.push("Beleg-Nr. mehrfach vergeben");
   if(k&&count.kb.get(k)>1)red.push("Belegnummer mehrfach vergeben");
@@ -851,7 +859,7 @@ const statusClass=t=>{const x=status().get(t.id);return x?(x.red.length?" bad":"
 const statusNote=t=>{const x=status().get(t.id);return x?(x.red.length?`<div class="note bad">${x.red.map(esc).join(" · ")}</div>`:"")+(x.yellow.length?`<div class="note gap">Fehlt: ${x.yellow.map(esc).join(", ")}</div>`:""):""};
 /* Knöpfe an einer Buchung mit fehlender oder falscher Nummer */
 function numberFix(t){
- const month=t.date.slice(0,7),w=expectedNr(month).get(t.id),b=nrBase(t.beleg),k=kbOf(t.longtext),receipt=hasReceipt(t);
+ const month=t.date.slice(0,7),w=expectedNr(month).get(t.id),b=nrBase(t.beleg),k=t.kb||"",receipt=hasReceipt(t);
  /* nur ersetzen, was fehlt, doppelt ist oder nicht zum Monat passt */
  const okB=b&&b.startsWith(month)&&!usedBy("beleg",b,t),okK=k&&k.startsWith(month)&&!usedBy("kb",k,t);
  const next={beleg:(okB?b:nextNr("beleg",t.date,t))+(receipt?"-B":""),kb:receipt?(okK?k:nextNr("kb",t.date,t)):""};
@@ -876,7 +884,7 @@ function numberView(){
  const chg=(label,a,b)=>a===b?"":`<span>${label}: <s>${esc(a||"leer")}</s> → <b>${esc(b||"leer")}</b></span>`;
  return`<div class="card"><h2>Nummern und Monatsabschluss</h2><label>Monat<select id="nm">${months.map(m=>`<option value="${m}" ${m===nrMonth?"selected":""}>${monthName(m)}${m+"-01"<=lockEnd()?" 🔒":""}</option>`).join("")}</select></label>
  <h3>Reihenfolge der Konten am selben Tag</h3>${order.map((a,i)=>`<div class="crow"><span>${i+1}. ${esc(a.name)}</span>${i?`<button type="button" data-up="${a.id}" aria-label="${esc(a.name)} nach oben">↑</button>`:""}</div>`).join("")}
- <h3>Vorschau Neunummerierung</h3>${locked?`<p>🔒 ${monthName(nrMonth)} ist abgeschlossen.</p>`:ch.length?`<p class="mut">${ch.length} Buchungen würden geändert. Erst der Knopf übernimmt das.</p>${ch.map(e=>`<div class="chg"><span class="mut">${dDE(e.t.date)} · ${esc(acc(e.t.acc).name)} · ${esc(headline(e.t).slice(0,50))}</span>${chg("Beleg-Nr.",e.t.beleg,e.beleg)}${chg("Belegnummer",kbOf(e.t.longtext),e.kb)}</div>`).join("")}<div class="row"><button type="button" id="nrrun">Neu nummerieren (${ch.length})</button></div>`:`<p>✓ Alle Nummern stimmen mit der Reihenfolge überein.</p>`}
+ <h3>Vorschau Neunummerierung</h3>${locked?`<p>🔒 ${monthName(nrMonth)} ist abgeschlossen.</p>`:ch.length?`<p class="mut">${ch.length} Buchungen würden geändert. Erst der Knopf übernimmt das.</p>${ch.map(e=>`<div class="chg"><span class="mut">${dDE(e.t.date)} · ${esc(acc(e.t.acc).name)} · ${esc(headline(e.t).slice(0,50))}</span>${chg("Beleg-Nr.",e.t.beleg,e.beleg)}${chg("Belegnummer",e.t.kb||"",e.kb)}</div>`).join("")}<div class="row"><button type="button" id="nrrun">Neu nummerieren (${ch.length})</button></div>`:`<p>✓ Alle Nummern stimmen mit der Reihenfolge überein.</p>`}
  <h3>Monatsabschluss</h3><p class="mut">${db.lockedUntil?`Abgeschlossen bis ${db.lockedUntil.length===4?"Ende "+db.lockedUntil:monthName(db.lockedUntil)}.`:"Noch kein Monat abgeschlossen."}</p>
  <div class="row">${next?`<button type="button" id="mclose" data-m="${next}">${monthName(next)} abschließen</button>`:""}${db.lockedUntil?`<button type="button" id="mopen">Letzten Monat wieder öffnen</button>`:""}</div></div>`;
 }
@@ -901,13 +909,12 @@ const markChips=t=>Object.entries(MARKS).map(([n,[label,ok,short]])=>`<span clas
 /* füllt Nummernfelder im Formular; gespeichert wird erst mit „Speichern“ */
 function wireNumbers(form,t){
  const el=form.elements,isMarked=()=>["mark1","mark2"].some(n=>["✓","✗"].includes(el[n].value));
- const setK=v=>{el.kbnr.value=v;el.longtext.value=setKb(el.longtext.value,v)};
+ const setK=v=>el.kbnr.value=v;
  const give=withB=>{const cur=el.beleg.value.trim();if(cur&&!nrBase(cur)){say("Bitte zuerst die Beleg-Nr. auf JJJJ-MM-NNN ändern.");return false}
-  el.beleg.value=(nrBase(cur)||nextNr("beleg",t.date,t))+(withB||nrB(cur)?"-B":"");if(nrB(el.beleg.value)&&!kbOf(el.longtext.value))setK(nextNr("kb",t.date,t));return true};
- form.querySelectorAll("[name=mark1],[name=mark2]").forEach(r=>r.addEventListener("change",()=>{if(isMarked()&&(!nrB(el.beleg.value)||!kbOf(el.longtext.value))&&give(true))say("Beleg-Nr. mit -B und Belegnummer vorgeschlagen. Zum Behalten speichern.")}));
- el.beleg.addEventListener("change",()=>{el.beleg.value=nrNorm(el.beleg.value);if(nrB(el.beleg.value)&&!kbOf(el.longtext.value))setK(nextNr("kb",t.date,t))});
+  el.beleg.value=(nrBase(cur)||nextNr("beleg",t.date,t))+(withB||nrB(cur)?"-B":"");if(nrB(el.beleg.value)&&!el.kbnr.value)setK(nextNr("kb",t.date,t));return true};
+ form.querySelectorAll("[name=mark1],[name=mark2]").forEach(r=>r.addEventListener("change",()=>{if(isMarked()&&(!nrB(el.beleg.value)||!el.kbnr.value)&&give(true))say("Beleg-Nr. mit -B und Belegnummer vorgeschlagen. Zum Behalten speichern.")}));
+ el.beleg.addEventListener("change",()=>{el.beleg.value=nrNorm(el.beleg.value);if(nrB(el.beleg.value)&&!el.kbnr.value)setK(nextNr("kb",t.date,t))});
  el.kbnr.addEventListener("change",()=>{const v=el.kbnr.value.trim();if(v&&!/^\d{4}-(0[1-9]|1[0-2])-\d{3}$/.test(v)){say("Die Belegnummer muss JJJJ-MM-NNN sein.");return}setK(v);if(v&&!nrB(el.beleg.value))give(true)});
- el.longtext.addEventListener("input",()=>el.kbnr.value=kbOf(el.longtext.value));
  form.querySelectorAll("[data-nr]").forEach(b=>b.onclick=()=>{
   if(b.dataset.nr==="month"){nrMonth=t.date.slice(0,7);cur="reports";repTab="nr";render();scrollTo(0,0);return}
   const n=numberFix(t)[b.dataset.nr];if(!n)return;
@@ -968,7 +975,7 @@ function likeFields(form,x,t){
   {key:"sub",l:"Unterkategorie",all:true,from:x.sub||"",now:()=>el.sub.value,put:()=>{setCat();el.sub.value=x.sub}},
   {key:"tags",l:"Tags",all:true,from:(x.tags||[]).join(", "),now:()=>tags().filter(c=>c.checked).map(c=>c.value).join(", "),
    has:()=>(x.tags||[]).every(g=>tags().some(c=>c.value===g&&c.checked)),put:()=>tags().forEach(c=>{if(x.tags.includes(c.value))c.checked=true})},
-  {key:"longtext",l:"Text (ausführlich)",all:true,keep:true,from:stripKb(x.longtext||""),now:()=>stripKb(el.longtext.value),put:()=>el.longtext.value=setKb(stripKb(x.longtext),kbOf(el.longtext.value))},
+  {key:"longtext",l:"Text (ausführlich)",all:true,keep:true,from:stripKb(x.longtext||""),now:()=>el.longtext.value,put:()=>el.longtext.value=stripKb(x.longtext)},
   {key:side,l:(side==="haben"?"Habenkonto":"Sollkonto")+" (Gegenkonto)",all:true,from:counter(x)||"",now:()=>el[side].value,put:()=>el[side].value=counter(x)},
   plain("buchtext","Buchungstext",false),plain("event","Veranstaltung"),plain("dept","Abteilung"),plain("taxArea","St.-Bereiche"),plain("taxCode","Steuercode")
  ].filter(f=>String(f.from).trim());
@@ -992,7 +999,7 @@ function fieldTool(form,f){
  return{
   snap:()=>field.value,restore:v=>field.value=v,
   editor:()=>f.key==="longtext"
-   ?input(stripKb(field.value),v=>field.value=setKb(v,kbOf(field.value)),true)
+   ?input(field.value,v=>field.value=v,true)
    :input(field.value,v=>field.value=v)};
 }
 function drawCompare(box,form,x,t){
@@ -1037,7 +1044,7 @@ function fill(d){
  const dl=o=>`<dl class="info">${Object.entries(o).map(([n,v])=>`<dt>${esc(n)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
  const field=(f,l,v,list)=>`<label>${l}<input name="${f}" value="${esc(v)}" ${list?`list="${list}"`:""}></label>`;
  box.innerHTML=`<form>${statusNote(t)}${numberBar(t)}${sec("bank","1 · Bankimportdaten")}${dl({"Nr.":r.nr,Konto:acc(t.acc).name,Buchungstag:dDE(t.date),Betrag:eur(t.amount),"Bestand danach":eur(r.bal),...(t.extra||{})})}${t.extra?"":`<p class="mut">Keine Bankdaten zu dieser Buchung.</p>`}</details>
- ${sec("kb","2 · Kassenbuchdaten")}<div class="grid">${catSelects(t.cat,t.sub)}</div>${tagBoxes(t.tags)}<label>Belegnummer<input name="kbnr" value="${esc(kbOf(t.longtext))}" placeholder="JJJJ-MM-NNN"></label>
+ ${sec("kb","2 · Kassenbuchdaten")}<div class="grid">${catSelects(t.cat,t.sub)}</div>${tagBoxes(t.tags)}<label>Belegnummer<input name="kbnr" value="${esc(t.kb||"")}" placeholder="JJJJ-MM-NNN"></label>
  <div class="lhead"><span style="margin-right:auto">Text (ausführlich)</span>${t.party||t.purpose?`<button type="button" class="ic" data-lt title="Zahlungsbeteiligten und Verwendungszweck übernehmen" aria-label="Zahlungsbeteiligten und Verwendungszweck übernehmen">⤵</button>`:""}<button type="button" class="ic" data-ltu aria-label="Übernahme rückgängig" hidden>↶</button></div><textarea name="longtext" rows="3" aria-label="Text (ausführlich)">${esc(t.longtext)}</textarea></details>
  ${sec("bu","3 · Buchungsdaten")}${markBox("mark1",t.mark1)}${markBox("mark2",t.mark2)}<div class="grid">${field("soll","Sollkonto SKR 49",k.soll,"skr")}${field("haben","Habenkonto SKR 49",k.haben,"skr")}<label>Beleg-Datum<input value="${dDE(t.date)}" disabled></label>${field("beleg","Beleg-Nr.",t.beleg)}${field("buchtext","Buchungstext",t.buchtext)}${BOOKF.filter(([f])=>!["buchtext","longtext","mark1","mark2","belegDate"].includes(f)).map(([f,l])=>field(f,l,t[f])).join("")}${field("note","Notiz",t.note)}</div>
  <label style="margin-top:8px">Beleg-Dateien (PDF): ein Link oder Pfad je Zeile<textarea name="files" rows="2" placeholder="Belege/2026-01-001.pdf">${esc(t.files)}</textarea></label><div class="row">${fileLinks(t.files)}</div></details>
@@ -1048,7 +1055,7 @@ function fill(d){
  form.addEventListener("change",()=>refreshCompare(form,t));
  const lt=form.querySelector("[data-lt]");if(lt)lt.onclick=()=>{const a=form.elements.longtext,add=[t.party,t.purpose].map(x=>(x||"").replace(/\s+/g," ").trim()).filter(Boolean).join(" – "),old=a.value.trim();
   if(old.includes(add)){say("Steht schon im Text.");return}
-  const undoBtn=form.querySelector("[data-ltu]");if(undoBtn.hidden){const before=a.value;undoBtn.hidden=false;undoBtn.onclick=()=>{a.value=before;form.elements.kbnr.value=kbOf(before);undoBtn.hidden=true;say("Zurückgesetzt.")}}
+  const undoBtn=form.querySelector("[data-ltu]");if(undoBtn.hidden){const before=a.value;undoBtn.hidden=false;undoBtn.onclick=()=>{a.value=before;undoBtn.hidden=true;say("Zurückgesetzt.")}}
   a.value=old?old+" – "+add:add;say("Übernommen. Zum Behalten auf „Speichern“ tippen.")};
  if(isLocked(t)){form.querySelectorAll("input,select,textarea,button").forEach(x=>x.disabled=true);
   const w=document.createElement("div");w.className="warn";w.textContent=`🔒 ${monthName(t.date)} ist abgeschlossen. Zum Ändern unter Berichte → Prüfen → Nummern den Monat wieder öffnen.`;box.prepend(w);return}
@@ -1058,7 +1065,10 @@ function fill(d){
   w.querySelector("button").onclick=()=>{applySuggestion(p);save();lists();say("Vorschlag übernommen.");content()};form.prepend(w)}
  form.onsubmit=e=>{e.preventDefault();const data=new FormData(form),f=Object.fromEntries(data);
   f.beleg=nrNorm(f.beleg);
-  const bad=nrError(t,f.beleg,f.longtext,f.kbnr);if(bad){say(bad);return}
+  /* eine in den Text getippte Nummer wandert ins Feld */
+  const typed=kbOf(f.longtext);if(typed){f.kbnr=f.kbnr.trim()||typed;f.longtext=stripKb(f.longtext)}
+  const bad=nrError(t,f.beleg,f.kbnr);if(bad){say(bad);return}
+  t.kb=f.kbnr.trim();
   const sim=f.sim?db.tx.filter(x=>x!==t&&x.acc===t.acc&&!x.cat&&x.party===t.party&&x.kind===t.kind&&Math.sign(x.amount)===Math.sign(t.amount)):[];
   for(const n of["beleg","note","files","cat",...BOOKF.map(x=>x[0]).filter(x=>x!=="belegDate")])t[n]=(f[n]??"").trim();
   t.sub=f.sub||"";t.tags=data.getAll("tag");
@@ -1297,10 +1307,10 @@ function checks(F){
   ["Möglicherweise doppelt gebucht",dupBy(t=>[t.acc,t.date,t.amount,headline(t)].join("|"))],
   ["Beleg-Nr. hat ein falsches Format",l.filter(t=>t.beleg&&!nrBase(t.beleg))],
   ["Belegnummer mehrfach vergeben",twice("kb")],
-  ["Beleg-Nr. mit -B, aber Belegnummer fehlt",l.filter(t=>nrB(t.beleg)&&!kbOf(t.longtext))],
-  ["Belegnummer ohne -B in der Beleg-Nr.",l.filter(t=>kbOf(t.longtext)&&!nrB(t.beleg))],
+  ["Beleg-Nr. mit -B, aber Belegnummer fehlt",l.filter(t=>nrB(t.beleg)&&!t.kb)],
+  ["Belegnummer ohne -B in der Beleg-Nr.",l.filter(t=>t.kb&&!nrB(t.beleg))],
   ["Papier- oder Digitalbeleg gesetzt, aber kein -B",l.filter(t=>marked(t)&&!nrB(t.beleg))],
-  ["Nummer passt nicht zum Buchungsmonat",l.filter(t=>[nrBase(t.beleg),kbOf(t.longtext)].some(v=>v&&v.slice(0,7)!==t.date.slice(0,7)))],
+  ["Nummer passt nicht zum Buchungsmonat",l.filter(t=>[nrBase(t.beleg),t.kb].some(v=>v&&v.slice(0,7)!==t.date.slice(0,7)))],
   ["Unbekannter Wert bei Papier- oder Digitalbeleg",l.filter(t=>[t.mark1,t.mark2].some(v=>v&&v!=="✓"&&v!=="✗"))],
   ["Papier- oder Digitalbeleg fehlt",l.filter(t=>t.mark1==="✗"||t.mark2==="✗")]
  ];
@@ -1677,11 +1687,11 @@ function exportCSV(){
  const F=filtered();
  const cell=s=>{s=String(s);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
  const extraCols=[...new Set(F.period.flatMap(t=>Object.keys(t.extra||{})))];
- const head=["Nr","Datum","Valuta","Konto","Beleg","Buchungstext","Kategorie","Unterkategorie","Tags","Sollkonto","Habenkonto","Einnahme","Ausgabe","Bestand","Notiz","Beleg-Dateien",...BOOKF.map(f=>f[1])];
+ const head=["Nr","Datum","Valuta","Konto","Beleg","Belegnummer","Buchungstext","Kategorie","Unterkategorie","Tags","Sollkonto","Habenkonto","Einnahme","Ausgabe","Bestand","Notiz","Beleg-Dateien",...BOOKF.map(f=>f[1])];
  const raw=v=>/^-?[\d.]+(,\d+)?$/.test(v)?v:cell(v);
  const lines=[[...head,...extraCols.map(c=>cell("Bank: "+c))].join(";"),
-  ["","","",cell(title()),"",cell("Anfangsbestand"),"","","","","","","",dec(F.start),"","",...BOOKF.map(()=>"")].join(";"),
-  ...F.period.map(t=>[t.nr,dDE(t.date),t.valuta?dDE(t.valuta):"",cell(acc(t.acc).name),cell(t.beleg),cell(t.text),cell(t.cat),cell(t.sub||""),cell((t.tags||[]).join(", ")),cell(konten(t).soll),cell(konten(t).haben),t.amount>=0?dec(t.amount):"",t.amount<0?dec(-t.amount):"",dec(t.bal),cell(t.note||""),cell(fileList(t.files).join(" | ")),...BOOKF.map(f=>cell(f[0]==="belegDate"?dDE(t.date):t[f[0]]||"")),...extraCols.map(c=>raw(t.extra?.[c]??""))].join(";"))];
+  ["","","",cell(title()),"","",cell("Anfangsbestand"),"","","","","","","",dec(F.start),"","",...BOOKF.map(()=>"")].join(";"),
+  ...F.period.map(t=>[t.nr,dDE(t.date),t.valuta?dDE(t.valuta):"",cell(acc(t.acc).name),cell(t.beleg),cell(t.kb||""),cell(t.text),cell(t.cat),cell(t.sub||""),cell((t.tags||[]).join(", ")),cell(konten(t).soll),cell(konten(t).haben),t.amount>=0?dec(t.amount):"",t.amount<0?dec(-t.amount):"",dec(t.bal),cell(t.note||""),cell(fileList(t.files).join(" | ")),...BOOKF.map(f=>cell(f[0]==="belegDate"?dDE(t.date):t[f[0]]||"")),...extraCols.map(c=>raw(t.extra?.[c]??""))].join(";"))];
  saveFile(`Kassenbuch_${slug()}.csv`,"\uFEFF"+lines.join("\r\n"),"text/csv");
 }
 function printView(){
