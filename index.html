@@ -65,12 +65,17 @@ label.sug{flex-direction:row;gap:8px;align-items:flex-start;padding:8px 0;border
 .rare>summary{font-size:.82rem;color:var(--mut);margin:0 0 6px;cursor:pointer}
 @media(max-width:599px){.info.bank{grid-template-columns:1fr;gap:0}.info.bank dt{font-size:.72rem;margin-top:6px}.info.bank dd.more{grid-column:1}}
 @media(min-width:600px){.rare>summary{display:none}}
-.flip .tx>summary{grid-template-columns:4.6em 1fr auto}button:disabled{opacity:.45}.abl{display:flex;gap:8px;padding:5px 0;overflow-wrap:anywhere}h1 .mut{display:block;font-weight:400;font-size:.72rem}#undo{white-space:nowrap;font-size:.82rem}.denom{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}.denom label{flex-direction:row;align-items:center;justify-content:space-between;color:var(--ink);font-size:.9rem}.denom input{width:5em;text-align:right}
+.flip .tx>summary{grid-template-columns:4.6em 1fr auto}button:disabled{opacity:.45}.tx.nodate>summary{grid-template-columns:1fr auto}
+.day{display:flex;justify-content:space-between;gap:8px;padding:4px 10px;font-size:.8rem;font-weight:600;color:var(--mut);border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg)}
+.day:first-child{border-top:0}
+.tx>summary>.nrl{grid-column:1/-1;display:flex;margin-top:-4px;flex-wrap:wrap;align-items:center;gap:2px 5px;white-space:normal;font-size:.76rem;color:var(--mut)}
+.nrl .bm{margin:0;padding:0 3px}.nrl .okm{margin:0}.nrl .num{white-space:nowrap;border-radius:4px}.nrl .num.gap{background:#f5d76e;color:#222;padding:0 4px}.nrl .num.bad{background:#b3261e;color:#fff;padding:0 4px}
+.abl{display:flex;gap:8px;padding:5px 0;overflow-wrap:anywhere}h1 .mut{display:block;font-weight:400;font-size:.72rem}#undo{white-space:nowrap;font-size:.82rem}.denom{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}.denom label{flex-direction:row;align-items:center;justify-content:space-between;color:var(--ink);font-size:.9rem}.denom input{width:5em;text-align:right}
 </style>
 </head>
 <body>
 <main>
-<header><h1>Kassenbuch <span class="mut">Version 33 · 29.12.2026</span></h1>
+<header><h1>Kassenbuch <span class="mut">Version 34 · 01.01.2027</span></h1>
 <button id="undo" hidden style="margin-left:auto;margin-right:6px"></button><details class="menu"><summary class="btn" aria-label="Menü">☰ Menü</summary><div>
 <button id="bHelp">ⓘ Erklärungen</button><button id="bAcc">+ Konto</button><button id="bMaster">Stammdaten</button><button id="bBook">Altes Kassenbuch importieren</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
 </div></details>
@@ -572,7 +577,7 @@ function content(){
  const groups={};for(const t of [...shown].reverse())(groups[t.date.slice(0,7)]??=[]).push(t);
  for(const[m,l]of Object.entries(groups)){
   const s=l.reduce((n,t)=>n+t.amount,0);
-  h+=`<div class="month"><span>${MON[+m.slice(5)-1]} ${m.slice(0,4)}</span><span>${l.length} Buchungen · ${s>0?"+":""}${eur(s)}</span></div><div class="list">${l.map(t=>txHTML(t)).join("")}</div>`}
+  h+=`<div class="month"><span>${MON[+m.slice(5)-1]} ${m.slice(0,4)}</span><span>${l.length} Buchungen · ${s>0?"+":""}${eur(s)}</span></div><div class="list">${dayList(l)}</div>`}
  if(!shown.length)h+=`<p class="mut">Keine Buchungen.</p>`;
  el.innerHTML=h;
  el.querySelectorAll(".tx").forEach(d=>{
@@ -983,7 +988,15 @@ const MARKS={mark1:["Papierbeleg","abgeheftet","Papier"],mark2:["Digitalbeleg","
 const markClass=v=>v==="✓"?"m2":v==="✗"?"m1":"m0";
 const markBox=(n,v)=>{const[label,ok]=MARKS[n],other=v&&v!=="✓"&&v!=="✗";
  return`<div class="mark"><span class="mut">${label}${other?` · unbekannter Wert „${esc(v)}“`:""}</span><div class="tri">${[["","ohne","m0"],["✗","fehlt","m1"],["✓",ok,"m2"]].map(([val,l,c])=>`<label class="${c}"><input type="radio" name="${n}" value="${val}" ${(v||"")===val?"checked":""}><span>${l}</span></label>`).join("")}${other?`<input type="radio" name="${n}" value="${esc(v)}" checked hidden>`:""}</div></div>`};
-const markChips=t=>Object.entries(MARKS).map(([n,[label,ok,short]])=>`<span class="bm ${markClass(t[n])}" title="${label}: ${t[n]==="✓"?ok:t[n]==="✗"?"fehlt":"ohne"}">${short} ${t[n]==="✓"?"✓":t[n]==="✗"?"✗":"–"}</span>`).join("");
+const markChips=t=>Object.entries(MARKS).map(([n,[label,ok,short]])=>{const state=t[n]==="✓"?ok:t[n]==="✗"?"fehlt":"ohne";
+ return`<span class="bm ${markClass(t[n])}" title="${label}: ${state}" aria-label="${label}: ${state}">${n==="mark1"?"📄":"📱"}</span>`}).join("");
+/* dritte Zeile: Nummern und Belege; falsche oder fehlende Nummer einzeln markiert */
+function nrLine(t){
+ const x=status().get(t.id),hit=(list,kind)=>!!x&&x[list].some(m=>kind==="beleg"?/^(Beleg-Nr\.|Ein Verweis)/.test(m):/^Belegnummer/.test(m));
+ const part=(kind,text,missing)=>`<span class="num${hit("red",kind)?" bad":missing?" gap":""}">${esc(text)}</span>`;
+ const label=kbLabel(t),needKb=hit("yellow","kb");
+ return`<span class="nrl">${part("beleg",t.beleg?"Nr. "+t.beleg:"Nr. fehlt",!t.beleg)}${label?part("kb",t.kbMode==="ref"?label:"Beleg "+label):needKb?part("kb","Beleg fehlt",true):""}${markChips(t)}${fileList(t.files).length?"<span>📎</span>":""}${t.ok?`<em class="okm" title="geprüft" aria-label="geprüft">✓</em>`:""}</span>`;
+}
 /* füllt Nummernfelder im Formular; gespeichert wird erst mit „Speichern“ */
 const el_=(form,n)=>form.elements[n].disabled?"":form.elements[n].value;
 function kbBox(t){
@@ -1030,9 +1043,18 @@ function wireNumbers(form,t){
 }
 const noText=t=>!stripKb(t.longtext).trim();
 const headline=t=>(t.longtext||"").replace(/^\s*Belegnummer\s*\d{4}-\d\d-\d{3}\s*/i,"").replace(/\s+/g," ").trim()||t.buchtext||t.party||t.kind||t.text;
-const txHTML=(t,withYear)=>`<details class="tx${statusClass(t)}" data-id="${t.id}"><summary><span class="mut">${t.date.slice(8)}.${t.date.slice(5,7)}.${withYear?t.date.slice(2,4):""}</span>
- <span class="t"><b>${esc(headline(t))}</b><span class="mut">${noText(t)?`<em class="miss">⚠ Text fehlt</em>`:""}${unpaired.has(t.id)?`<em class="miss">⚠ Gegenbuchung fehlt</em>`:""}${kbLabel(t)?`<em class="kbl">${esc(kbLabel(t))}</em>`:""}${t.ok?`<em class="okm">✓ geprüft</em>`:""}${markChips(t)}${fileList(t.files).length?"📎 ":""}${esc([isAll()?acc(t.acc).name:"",t.cat?t.cat+(t.sub?" / "+t.sub:""):"",...(t.tags||[]).map(g=>"#"+g),t.buchtext?t.party:t.purpose||t.kind].filter(Boolean).join(" · "))}</span></span>
- <span class="a"><b class="${t.amount<0?"out":"in"}">${t.amount>0?"+":""}${eur(t.amount)}</b><span class="mut">${eur(t.bal)}</span></span></summary><div class="body"></div></details>`;
+/* das Datum steht in der Liste als Tagesüberschrift, sonst an der Buchung */
+const txHTML=(t,withDate)=>`<details class="tx${statusClass(t)}${withDate?"":" nodate"}" data-id="${t.id}"><summary>${withDate?`<span class="mut">${t.date.slice(8)}.${t.date.slice(5,7)}.${t.date.slice(2,4)}</span>`:""}
+ <span class="t"><b>${esc(headline(t))}</b><span class="mut">${noText(t)?`<em class="miss">⚠ Text fehlt</em>`:""}${unpaired.has(t.id)?`<em class="miss">⚠ Gegenbuchung fehlt</em>`:""}${esc([isAll()?acc(t.acc).name:"",t.cat?t.cat+(t.sub?" / "+t.sub:""):"",...(t.tags||[]).map(g=>"#"+g),t.buchtext?t.party:t.purpose||t.kind].filter(Boolean).join(" · "))}</span></span>
+ <span class="a"><b class="${t.amount<0?"out":"in"}">${t.amount>0?"+":""}${eur(t.amount)}</b><span class="mut">${eur(t.bal)}</span></span>${nrLine(t)}</summary><div class="body"></div></details>`;
+const dayName=d=>new Date(d+"T12:00").toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric"});
+function dayList(l){
+ let h="",day="";
+ for(const t of l){if(t.date!==day){day=t.date;const s=l.reduce((n,x)=>n+(x.date===day?x.amount:0),0);
+   h+=`<div class="day"><span>${dayName(day)}</span><span>${s>0?"+":""}${eur(s)}</span></div>`}
+  h+=txHTML(t)}
+ return h;
+}
 /* Buchung in drei Bereichen */
 /* Beleg-Verweise: Web-Adresse, Pfad auf dem PC oder Pfad relativ zur index.html */
 function fileHref(p){
