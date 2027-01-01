@@ -70,12 +70,15 @@ label.sug{flex-direction:row;gap:8px;align-items:flex-start;padding:8px 0;border
 .day:first-child{border-top:0}
 .tx>summary>.nrl{grid-column:1/-1;display:flex;margin-top:-4px;flex-wrap:wrap;align-items:center;gap:2px 5px;white-space:normal;font-size:.76rem;color:var(--mut)}
 .nrl .bm{margin:0;padding:0 3px}.nrl .okm{margin:0}.nrl .num{white-space:nowrap;border-radius:4px}.nrl .num.gap{background:#f5d76e;color:#222;padding:0 4px}.nrl .num.bad{background:#b3261e;color:#fff;padding:0 4px}
+.srow{display:flex;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line)}.srow>div{flex:1;min-width:0}.srow[draggable]{cursor:grab}
+.srow b,.srow .mut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mv{display:flex;gap:4px}.mv button{min-width:40px;padding:8px 0}.day button{font-size:.75rem;padding:2px 8px}
+.srow.bad{background:#f6d3d3}.srow.gap{background:#fdf0c4}@media(prefers-color-scheme:dark){.srow.bad{background:#4a2323}.srow.gap{background:#453a14}}
 .abl{display:flex;gap:8px;padding:5px 0;overflow-wrap:anywhere}h1 .mut{display:block;font-weight:400;font-size:.72rem}#undo{white-space:nowrap;font-size:.82rem}.denom{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}.denom label{flex-direction:row;align-items:center;justify-content:space-between;color:var(--ink);font-size:.9rem}.denom input{width:5em;text-align:right}
 </style>
 </head>
 <body>
 <main>
-<header><h1>Kassenbuch <span class="mut">Version 34 · 01.01.2027</span></h1>
+<header><h1>Kassenbuch <span class="mut">Version 35 · 01.01.2027</span></h1>
 <button id="undo" hidden style="margin-left:auto;margin-right:6px"></button><details class="menu"><summary class="btn" aria-label="Menü">☰ Menü</summary><div>
 <button id="bHelp">ⓘ Erklärungen</button><button id="bAcc">+ Konto</button><button id="bMaster">Stammdaten</button><button id="bBook">Altes Kassenbuch importieren</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
 </div></details>
@@ -98,7 +101,7 @@ const dDE=iso=>iso.split("-").reverse().join(".");
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const opened=new Set();
 const fresh=()=>({v:1,accounts:[{id:"kasse",name:"Handkasse",type:"cash",open:0}],tx:[],maps:{}});
-let db=fresh(),cur="home",view="list",rowsNow=new Map(),fYear="",fMonth="",fFrom="",fTo="",onlyMissing=false,q="",pf="",flipId="",flipIdx=0,flipIds=[],storeOK=true,downloads=null;
+let db=fresh(),cur="home",view="list",rowsNow=new Map(),fYear="",fMonth="",fFrom="",fTo="",onlyMissing=false,q="",pf="",sortMode=false,flipId="",flipIdx=0,flipIds=[],storeOK=true,downloads=null;
 /* ---------- Speicher: IndexedDB (groß), localStorage nur als Rückfall und zur Übernahme alter Daten ---------- */
 let idb=null,loaded=false,writing=Promise.resolve();
 const channel=window.BroadcastChannel?new BroadcastChannel("kassenbuch"):null;
@@ -283,9 +286,9 @@ function importRows(accId,list,mode){
   if(!o){db.tx.push({id:uid(),acc:accId,date:t.date,amount:t.amount,text:t.text,raw:t.text,cat:"",sub:"",beleg:"",src:"csv",seq:stamp+i,...data});n++;return}
   dup++;const before=JSON.stringify(o);
   if(o.src==="book"){Object.assign(o,data,{date:t.date,text:t.text,raw:t.text,src:"csv",seq:stamp+i})}
-  else if(mode==="add"){for(const[k,v]of Object.entries(data))if(k!=="extra"&&(o[k]==null||o[k]===""))o[k]=v;o.extra={...t.extra,...o.extra}}
+  else if(mode==="add"||o.ok){for(const[k,v]of Object.entries(data))if(k!=="extra"&&(o[k]==null||o[k]===""))o[k]=v;o.extra={...t.extra,...o.extra}}
   else{Object.assign(o,data,{text:t.text,raw:t.text});
-   if(mode==="all"){o.cat=o.link?"Umbuchung":"";o.sub=o.beleg="";delete o.note;delete o.files;delete o.soll;delete o.haben}}
+   if(mode==="all"){o.cat=o.link?"Umbuchung":"";o.sub=o.beleg=o.kb="";delete o.kbMode;delete o.kbRef;delete o.mark1;delete o.mark2;delete o.note;delete o.files;delete o.soll;delete o.haben}}
   o.seq??=stamp+i;
   if(JSON.stringify(o)!==before)changed++});
  return{n,dup,changed};
@@ -299,7 +302,7 @@ function openingFrom(out){
 }
 /* Überweisungen zwischen eigenen Konten anhand der IBAN erkennen */
 function markTransfers(){
- for(const t of db.tx)if(t.iban&&!t.cat&&db.accounts.some(a=>a.id!==t.acc&&a.iban===t.iban))t.cat="Umbuchung";
+ for(const t of db.tx)if(!t.ok&&t.iban&&!t.cat&&db.accounts.some(a=>a.id!==t.acc&&a.iban===t.iban))t.cat="Umbuchung";
 }
 
 /* ---------- Dialoge ---------- */
@@ -321,7 +324,7 @@ function accountDialog(a){
   a.name=$("an").value.trim()||"Konto";a.open=o;const k=$("ak").value.trim();if(k)a.skr=k;else delete a.skr;save();dlg.close();render()};
  if($("ad"))$("ad").onclick=e=>{
   if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent="Wirklich löschen? Inkl. aller Buchungen";return}
-  db.accounts=db.accounts.filter(x=>x.id!==a.id);db.tx=db.tx.filter(t=>t.acc!==a.id);delete db.maps[a.id];cur="home";save();dlg.close();render()};
+  promoteParts(new Set(db.tx.filter(t=>t.acc===a.id).map(t=>t.id)));db.accounts=db.accounts.filter(x=>x.id!==a.id);db.tx=db.tx.filter(t=>t.acc!==a.id);delete db.maps[a.id];cur="home";save();dlg.close();render()};
 }
 function importDialog(a,text){
  if(text.split(/\n(?=Datum)/).length>1&&parseCSV(text,sepOf(text)).some(bookHead)){openBook(text);return}
@@ -345,7 +348,7 @@ function importDialog(a,text){
   ${nOld?`<div class="warn"><b>${nOld} Buchungen sind schon vorhanden, ${out.length-nOld} sind neu.</b> Was soll mit den vorhandenen passieren?
    <label class="ck"><input type="radio" name="mode" value="add" checked> Nur ergänzen: neue Buchungen und fehlende Angaben</label>
    <label class="ck"><input type="radio" name="mode" value="bank"> Bankdaten überschreiben, meine Kategorien, Konten und Belege behalten</label>
-   <label class="ck"><input type="radio" name="mode" value="all"> Alles überschreiben, auch meine Kategorien, Konten, Belege und Notizen</label></div>`:""}
+   <label class="ck"><input type="radio" name="mode" value="all"> Alles überschreiben, auch meine Kategorien, Konten, Belege und Notizen</label><p class="mut">Geprüfte Buchungen bleiben unverändert.</p></div>`:""}
   ${wrong?`<div class="warn">⚠ Die Datei gehört zu ${esc(fileIban)}, dieses Konto hat ${esc(a.iban)}.<label class="ck"><input type="checkbox" id="iwrong"> Trotzdem importieren</label></div>`:""}
   <div class="row"><button class="p" id="igo" ${out.length&&!wrong?"":"disabled"}>Importieren</button><button data-close>Abbrechen</button></div>`);
   $("ih").onchange=e=>{hi=+e.target.value;map=guess(rows[hi]);draw()};
@@ -377,7 +380,7 @@ function importDialog(a,text){
 const isAll=()=>cur==="all"||cur==="home"||cur==="reports";
 function ledger(){
  const open0=isAll()?db.accounts.reduce((s,a)=>s+a.open,0):acc(cur).open;
- const list=isAll()?[...new Set(db.tx.map(t=>t.date.slice(0,7)))].sort().flatMap(monthOrder):db.tx.filter(t=>t.acc===cur).sort(byTime);
+ const list=ordered().filter(t=>isAll()||t.acc===cur);
  let bal=open0,year="",nr=0;
  return{open0,rows:list.map(t=>{const y=t.date.slice(0,4);if(y!==year){year=y;nr=0}bal+=t.amount;return{...t,nr:++nr,bal}})};
 }
@@ -396,7 +399,7 @@ function filtered(){
 }
 const title=()=>isAll()?"Alle Konten":acc(cur).name;
 const periodName=()=>fFrom||fTo?[fFrom&&"von "+dDE(fFrom),fTo&&"bis "+dDE(fTo)].filter(Boolean).join(" "):!fYear?"Gesamter Zeitraum":(fMonth?fMonth+"/":"")+fYear;
-const isATM=t=>t.amount<0&&acc(t.acc).type==="bank"&&!t.link&&!t.bookKey&&/geldautomat|bargeld|auszahlung|\batm\b|ga nr/i.test(t.text);
+const isATM=t=>!t.ok&&t.amount<0&&acc(t.acc).type==="bank"&&!t.link&&!t.bookKey&&/geldautomat|bargeld|auszahlung|\batm\b|ga nr/i.test(t.text);
 function toCash(t){
  const id=uid();
  db.tx.push({id,acc:"kasse",date:t.date,amount:-t.amount,text:(t.amount<0?"Abhebung von ":"Einzahlung auf ")+acc(t.acc).name,cat:"Umbuchung",beleg:"",link:t.id,src:"link",seq:Date.now()*1000});
@@ -460,7 +463,7 @@ function drawLine(F){
 /* ---------- Ansicht ---------- */
 function negWarn(){
  for(const c of db.accounts.filter(a=>a.type==="cash"&&(isAll()||a.id===cur))){
-  let b=c.open;const l=db.tx.filter(t=>t.acc===c.id).sort(byTime),hit=b<0?{date:""}:l.find(t=>(b+=t.amount)<0);
+  let b=c.open;const l=ordered().filter(t=>t.acc===c.id),hit=b<0?{date:""}:l.find(t=>(b+=t.amount)<0);
   if(hit)return`<div class="warn">⚠ Die Handkasse ist ${hit.date?"ab "+dDE(hit.date):"beim Anfangsbestand"} im Minus. Bitte Buchungen oder Anfangsbestand prüfen.</div>`}
  return"";
 }
@@ -496,7 +499,7 @@ function render(){
  <div class="row">${fFrom||fTo||fYear?`<button id="sr">Zurücksetzen</button>`:""}
  ${cur==="home"||cur==="reports"?"":`<span class="seg"><button data-v="list" class="${view==="list"?"on":""}">Buchungen</button> <button data-v="flip" class="${view==="flip"?"on":""}">Blättern</button> <button data-v="charts" class="${view==="charts"?"on":""}">Auswertung</button></span>`}
  <details class="menu"><summary class="btn">Export</summary><div><button id="bx">CSV exportieren</button><button id="bp">Druckansicht</button></div></details></div>`:""}
- ${cur!=="home"&&cur!=="reports"&&view!=="charts"?`<div class="row"><input id="sq" type="search" placeholder="Suchen: Name, Zweck, Betrag …" value="${esc(q)}" style="flex:1"><button id="miss" class="${onlyMissing?"p":""}" aria-pressed="${onlyMissing}">Ohne Text (${filtered().period.filter(noText).length})</button><select id="pf" aria-label="Buchungen filtern" style="width:auto">${[["","Alle"],["open","Ungeprüft"],["gap","Unvollständig"]].map(([v,l])=>`<option value="${v}" ${pf===v?"selected":""}>${l}</option>`).join("")}</select>${view==="list"?`<button id="exp">Alle aufklappen</button>`:""}</div>`:""}<div id="content"></div>`;
+ ${cur!=="home"&&cur!=="reports"&&view!=="charts"?`<div class="row"><input id="sq" type="search" placeholder="Suchen: Name, Zweck, Betrag …" value="${esc(q)}" style="flex:1"><button id="miss" class="${onlyMissing?"p":""}" aria-pressed="${onlyMissing}">Ohne Text (${filtered().period.filter(noText).length})</button><select id="pf" aria-label="Buchungen filtern" style="width:auto">${[["","Alle"],["open","Ungeprüft"],["gap","Unvollständig"]].map(([v,l])=>`<option value="${v}" ${pf===v?"selected":""}>${l}</option>`).join("")}</select>${view==="list"?`<button id="exp">Alle aufklappen</button>`:""}${cur==="all"&&view==="list"?`<button type="button" id="sortb" class="${sortMode?"p":""}" aria-pressed="${sortMode}">${sortMode?"✓ Fertig":"↕ Sortieren"}</button>`:""}</div>`:""}<div id="content"></div>`;
  $("view").innerHTML=h;lists();
  $("view").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
  $("view").querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
@@ -519,12 +522,57 @@ function render(){
  }
  if($("sr"))$("sr").onclick=()=>{fYear=fMonth=fFrom=fTo="";render()};
  if($("miss"))$("miss").onclick=()=>{onlyMissing=!onlyMissing;render()};
+ if($("sortb"))$("sortb").onclick=()=>{sortMode=!sortMode;say("");render()};
  if($("pf"))$("pf").onchange=e=>{pf=e.target.value;flipId="";flipIdx=0;content()};
  if($("sq"))$("sq").oninput=e=>{q=e.target.value;content()};
  if($("exp"))$("exp").onclick=e=>{const all=[...$("content").querySelectorAll(".tx")],open=all.some(d=>!d.open);all.forEach(d=>{d.open=open;open?(opened.add(d.dataset.id),fill(d)):opened.delete(d.dataset.id)});e.target.textContent=open?"Alle zuklappen":"Alle aufklappen"};
  if($("be"))$("be").onclick=()=>accountDialog(a);
  if($("bx")){$("bx").onclick=exportCSV;$("bp").onclick=printView}
  content();
+}
+/* ---------- Sortieren innerhalb eines Tages ---------- */
+/* Umbuchungspaare bilden einen Block; Liste wie auf dem Bildschirm, neueste oben */
+function dayBlocks(date){
+ const l=monthOrder(date.slice(0,7)).filter(t=>t.date===date),out=[];
+ const pair=(a,b)=>a.acc!==b.acc&&a.amount===-b.amount&&(a.link===b.id||b.link===a.id||(a.cat==="Umbuchung"&&b.cat==="Umbuchung"));
+ for(let i=0;i<l.length;i++){if(l[i+1]&&pair(l[i],l[i+1])){out.push([l[i],l[i+1]]);i++}else out.push([l[i]])}
+ return out.reverse();
+}
+const fixedBlock=b=>b.some(t=>t.ok||isLocked(t));
+function moveBlock(date,from,to){
+ const l=dayBlocks(date);if(to<0||to>=l.length||from===to)return;
+ if(l.slice(Math.min(from,to),Math.max(from,to)+1).some(fixedBlock)){say("Geprüfte Buchungen bleiben an ihrem Platz.");return}
+ l.splice(to,0,...l.splice(from,1));
+ [...l].reverse().flat().forEach((t,i)=>t.ord=i);
+ save();say("");content();
+}
+function drawSort(el,F){
+ const dates=[...new Set(F.period.map(t=>t.date))].sort().reverse(),months=new Set();let h="",days=0;
+ for(const d of dates){const l=dayBlocks(d);if(l.length<2||l.flat().some(isLocked))continue;days++;months.add(d.slice(0,7));
+  const own=l.flat().some(t=>t.ord!=null),ok=l.flat().some(t=>t.ok);
+  h+=`<div class="day"><span>${dayName(d)}</span>${own&&!ok?`<button type="button" data-reset="${d}">Standard wiederherstellen</button>`:""}</div>`+l.map((b,i)=>{const fix=fixedBlock(b);
+   const can=j=>!fix&&l[j]&&!fixedBlock(l[j]);
+   return`<div class="srow${statusClass(b[0])}" data-d="${d}" data-i="${i}" ${fix?"":`draggable="true"`}><div>${[...b].reverse().map(t=>`<div><b>${esc(headline(t))}</b><span class="mut">${esc(acc(t.acc).name)} · ${eur(t.amount)}${t.beleg?" · Nr. "+esc(t.beleg):""}${t.ok?" · ✓ geprüft":""}</span></div>`).join("")}</div>
+   <span class="mv"><button type="button" data-mv="-1" ${can(i-1)?"":"disabled"} aria-label="nach oben">▲</button><button type="button" data-mv="1" ${can(i+1)?"":"disabled"} aria-label="nach unten">▼</button></span></div>`}).join("")}
+ const changed=[...months].filter(m=>nrChanges(m).length).sort(),n=changed.reduce((s,m)=>s+nrChanges(m).length,0);
+ el.innerHTML=`<p class="mut">Sortieren mit ▲▼, am PC auch durch Ziehen. Angezeigt werden nur Tage mit mehreren Buchungen.</p>${n?`<div class="warn">${n} Nummern passen nicht zur Reihenfolge. <button type="button" id="sortnr">Nummern prüfen</button></div>`:""}${days?`<div class="list">${h}</div>`:`<p class="mut">Im Zeitraum gibt es keinen Tag mit mehreren offenen Buchungen.</p>`}`;
+ el.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{const r=b.closest(".srow"),i=+r.dataset.i;moveBlock(r.dataset.d,i,i+ +b.dataset.mv)});
+ el.querySelectorAll("[data-reset]").forEach(b=>b.onclick=()=>{for(const t of db.tx)if(t.date===b.dataset.reset)delete t.ord;save();say("Reihenfolge des Tages zurückgesetzt.");content()});
+ let drag=null;
+ el.querySelectorAll(".srow").forEach(r=>{
+  r.ondragstart=e=>{drag=r;e.dataTransfer.setData("text/plain",r.dataset.i)};
+  r.ondragover=e=>{if(drag&&drag.dataset.d===r.dataset.d)e.preventDefault()};
+  r.ondrop=e=>{e.preventDefault();if(drag&&drag.dataset.d===r.dataset.d)moveBlock(r.dataset.d,+drag.dataset.i,+r.dataset.i)};
+ });
+ if($("sortnr"))$("sortnr").onclick=()=>{nrMonth=changed[0];sortMode=false;view="list";cur="reports";repTab="nr";render();scrollTo(0,0)};
+}
+/* Hauptbuchung wird gelöscht: die nächste Position rückt nach */
+function promoteParts(gone){
+ for(const m of db.tx.filter(t=>gone.has(t.id))){
+  const heir=linkedTo(m,"part").find(x=>!gone.has(x.id));if(!heir)continue;
+  for(const x of db.tx)if(x!==heir&&x.kbRef===m.id)x.kbRef=heir.id;
+  heir.kb=m.kb;heir.kbMode="";delete heir.kbRef;
+ }
 }
 /* eine Buchung je Bildschirm; Reihenfolge wie die Nummern, älteste zuerst */
 function drawFlip(el,h,rows){
@@ -558,7 +606,7 @@ document.addEventListener("keydown",e=>{
  const n=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;
  if(n&&flipIds[flipIds.indexOf(flipId)+n]){e.preventDefault();flipGo(n)}
 });
-function go(id){cur=id;view="list";pf="";flipId="";flipIdx=0;q="";onlyMissing=false;opened.clear();openDrill.clear();say("");render()}
+function go(id){cur=id;view="list";sortMode=false;pf="";flipId="";flipIdx=0;q="";onlyMissing=false;opened.clear();openDrill.clear();say("");render()}
 function content(){
  statusCache=null;
  const F=filtered(),el=$("content"),atm=F.period.filter(isATM);
@@ -574,6 +622,7 @@ function content(){
  const done=F.period.filter(t=>t.ok).length;
  if(F.period.length)h+=`<div class="prog"><span class="mut">${done} von ${F.period.length} geprüft</span><progress max="${F.period.length}" value="${done}"></progress></div>`;
  if(view==="flip"){drawFlip(el,h.slice(h.indexOf('<div class="prog">')),shown);if($("ba"))$("ba").onclick=()=>{atm.forEach(a=>toCash(db.tx.find(t=>t.id===a.id)));save();render()};return}
+ if(sortMode&&cur==="all"&&view==="list"){drawSort(el,F);return}
  const groups={};for(const t of [...shown].reverse())(groups[t.date.slice(0,7)]??=[]).push(t);
  for(const[m,l]of Object.entries(groups)){
   const s=l.reduce((n,t)=>n+t.amount,0);
@@ -817,7 +866,7 @@ const SERIES={beleg:t=>nrBase(t.beleg),kb:t=>t.kbMode==="part"?"":t.kb||""};
    kbMode "part": teilt die Belegnummer der Hauptbuchung kbRef. kbMode "ref": verweist nur darauf. */
 const byId=id=>db.tx.find(x=>x.id===id);
 const dayOrder=(a,b)=>a.date.localeCompare(b.date)||accRank(a.acc)-accRank(b.acc)||(a.seq||0)-(b.seq||0);
-const linkedTo=(t,mode)=>db.tx.filter(x=>x.kbMode===mode&&x.kbRef===t.id).sort(dayOrder);
+const linkedTo=(t,mode)=>{const l=db.tx.filter(x=>x.kbMode===mode&&x.kbRef===t.id);if(l.length<2)return l;const o=orderMap();return l.sort((a,b)=>o.get(a.id)-o.get(b.id))};
 function syncKb(){
  const m=new Map(db.tx.map(t=>[t.id,t]));
  for(const t of db.tx){if(!t.kbMode)continue;const main=m.get(t.kbRef);
@@ -860,10 +909,11 @@ function nrError(self,beleg,kb,mode){
  return"";
 }
 const marked=t=>[t.mark1,t.mark2].some(v=>v==="✓"||v==="✗");
-const needsNr=t=>!isLocked(t)&&(!t.beleg||(!t.kbMode&&nrBase(t.beleg)&&((nrB(t.beleg)&&!t.kb)||(!nrB(t.beleg)&&(marked(t)||t.kb)))));
+const needsNr=t=>!t.ok&&!isLocked(t)&&(!t.beleg||(!t.kbMode&&nrBase(t.beleg)&&((nrB(t.beleg)&&!t.kb)||(!nrB(t.beleg)&&(marked(t)||t.kb)))));
 function assignNumbers(list){
  let n=0;
- for(const t of[...list].filter(needsNr).sort(byTime)){
+ const o=orderMap();
+ for(const t of[...list].filter(needsNr).sort((a,b)=>o.get(a.id)-o.get(b.id))){
   const b=hasReceipt(t);
   t.beleg=(nrBase(t.beleg)||nextNr("beleg",t.date,t))+(b?"-B":"");
   if(b&&!t.kb&&!t.kbMode)t.kb=nextNr("kb",t.date,t);
@@ -892,8 +942,12 @@ function monthOrder(month){
  const out=[],done=new Set();
  const partner=t=>l.find(x=>!done.has(x.id)&&x.date===t.date&&x.acc!==t.acc&&x.amount===-t.amount&&(x.id===t.link||(x.cat==="Umbuchung"&&t.cat==="Umbuchung")));
  for(const t of l){if(done.has(t.id))continue;out.push(t);done.add(t.id);const p=partner(t);if(p){out.push(p);done.add(p.id)}}
+ /* selbst sortierte Tage; später dazugekommene Buchungen stehen hinten */
+ if(out.some(t=>t.ord!=null))out.sort((a,b)=>a.date.localeCompare(b.date)||(a.ord??1e9)-(b.ord??1e9));
  return out;
 }
+const ordered=()=>[...new Set(db.tx.map(t=>t.date.slice(0,7)))].sort().flatMap(monthOrder);
+const orderMap=()=>new Map(ordered().map((t,i)=>[t.id,i]));
 const hasReceipt=t=>t.kbMode!=="ref"&&(t.kbMode==="part"||nrB(t.beleg)||marked(t)||!!t.kb);
 /* Soll-Nummern eines Monats */
 function expectedNr(month){
@@ -1016,7 +1070,7 @@ function kbBox(t){
 }
 /* springt zu einer anderen Buchung */
 function showTx(id){
- const x=byId(id);if(!x)return;cur=x.acc;view="list";fYear=fMonth=fFrom=fTo="";q="";pf="";onlyMissing=false;opened.add(id);render();
+ const x=byId(id);if(!x)return;cur=x.acc;view="list";fYear=fMonth=fFrom=fTo="";q="";pf="";sortMode=false;onlyMissing=false;opened.add(id);render();
  document.querySelector(`.tx[data-id="${id}"]`)?.scrollIntoView({block:"start"});
 }
 function wireNumbers(form,t){
@@ -1215,9 +1269,11 @@ function fill(d){
   say((sim.length?`Gespeichert, auch für ${sim.length} weitere Buchungen.`:t.ok?"Geprüft.":"Gespeichert.")+(openPts?" Hinweis: Diese Buchung hat noch offene Punkte.":""));lists();content()};
  const c=box.querySelector("[data-c]");if(c)c.onclick=()=>{toCash(t);save();say("Gegenbuchung in der Handkasse angelegt.");render()};
  box.querySelector("[data-x]").onclick=e=>{
-  if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent="Wirklich löschen?";return}
+  if(!e.target.dataset.sure){e.target.dataset.sure=1;const p=linkedTo(t,"part").length,r=linkedTo(t,"ref").length;
+   e.target.textContent=p?"Wirklich löschen? Pos. 2 wird Hauptbuchung":r?`Wirklich löschen? ${r} Verweis(e) gehen verloren`:"Wirklich löschen?";return}
+  promoteParts(new Set([t.id]));
   const o=db.tx.find(x=>x.id===t.link);
-  if(o){if(t.src==="link"){delete o.link;o.cat=""}else if(o.src==="link")db.tx=db.tx.filter(x=>x!==o);else delete o.link}
+  if(o){if(t.src==="link"){delete o.link;if(!o.ok)o.cat=""}else if(o.src==="link")db.tx=db.tx.filter(x=>x!==o);else delete o.link}
   db.tx=db.tx.filter(x=>x!==t);opened.delete(t.id);save();render()};
 }
 
@@ -1312,17 +1368,18 @@ const transferActions=t=>`<div class="tr" data-t="${t.id}">${partners(t).map(x=>
 function wireTransfer(root){
  root.querySelectorAll(".tr").forEach(box=>{
   const t=db.tx.find(x=>x.id===box.dataset.t),done=m=>{save();say(m);render()};
-  box.querySelectorAll("[data-pair]").forEach(b=>b.onclick=()=>{const o=db.tx.find(x=>x.id===b.dataset.pair);
+  const checked=(...l)=>{if(!l.some(x=>x?.ok))return false;say("Eine der Buchungen ist geprüft. Bitte zuerst die Prüfung aufheben.");scrollTo(0,0);return true};
+  box.querySelectorAll("[data-pair]").forEach(b=>b.onclick=()=>{const o=db.tx.find(x=>x.id===b.dataset.pair);if(checked(t,o))return;
    for(const[a,z]of[[t,o],[o,t]]){a.link=z.id;a.cat="Umbuchung";a.sub=a.sub&&catObj("Umbuchung")?.subs.includes(a.sub)?a.sub:""}
    done("Buchungen verbunden.")});
   const mk=box.querySelector("[data-mk]");
-  mk.onclick=()=>{const target=box.querySelector("select").value;if(!target)return;
+  mk.onclick=()=>{const target=box.querySelector("select").value;if(!target||checked(t))return;
    if(!mk.dataset.sure){mk.dataset.sure=1;mk.textContent="Geld ist wirklich geflossen? Anlegen";return}
    const id=uid(),text=(t.amount<0?"Umbuchung von ":"Umbuchung auf ")+acc(t.acc).name;
    // src "book": ein späterer Bank-Import erkennt die Buchung wieder und legt sie nicht doppelt an
    db.tx.push({id,acc:target,date:t.date,amount:-t.amount,text,raw:text,longtext:text,buchtext:text,cat:"Umbuchung",sub:"",beleg:"",link:t.id,src:"book",seq:Date.now()*1000});
    t.link=id;done("Gegenbuchung angelegt.")};
-  box.querySelector("[data-no]").onclick=()=>{const o=db.tx.find(x=>x.id===t.link);if(o)delete o.link;delete t.link;t.cat=t.sub="";done("Kategorie Umbuchung entfernt. Bitte neu zuordnen.")};
+  box.querySelector("[data-no]").onclick=()=>{const o=db.tx.find(x=>x.id===t.link);if(checked(t,o))return;if(o)delete o.link;delete t.link;t.cat=t.sub="";done("Kategorie Umbuchung entfernt. Bitte neu zuordnen.")};
  });
 }
 function transferView(F){
