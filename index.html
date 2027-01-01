@@ -78,7 +78,7 @@ label.sug{flex-direction:row;gap:8px;align-items:flex-start;padding:8px 0;border
 </head>
 <body>
 <main>
-<header><h1>Kassenbuch <span class="mut">Version 36 · 01.01.2027</span></h1>
+<header><h1>Kassenbuch <span class="mut">Version 37 · 01.01.2027</span></h1>
 <button id="undo" hidden style="margin-left:auto;margin-right:6px"></button><details class="menu"><summary class="btn" aria-label="Menü">☰ Menü</summary><div>
 <button id="bHelp">ⓘ Erklärungen</button><button id="bAcc">+ Konto</button><button id="bMaster">Stammdaten</button><button id="bBook">Altes Kassenbuch importieren</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
 </div></details>
@@ -1893,10 +1893,10 @@ function printView(){
  const F=filtered();
  const html=`<!DOCTYPE html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kassenbuch</title>
 <style>@page{size:A4 landscape;margin:12mm}body{font:9pt sans-serif;color:#000;background:#fff}table{width:100%;border-collapse:collapse}th,td{border:1px solid #888;padding:3px 5px;text-align:left;vertical-align:top}.n,.nw{white-space:nowrap}.n{text-align:right}.lt{white-space:pre-line;overflow-wrap:anywhere}small{font-size:7.5pt}h2{font-size:13pt}thead{display:table-header-group}</style>
-<h2>Kassenbuch – ${esc(title())}</h2><p>${cur!=="all"&&acc(cur).iban?esc([acc(cur).bank,acc(cur).iban].filter(Boolean).join(" · "))+"<br>":""}${periodName()} · erstellt am ${dDE(today())}</p>
+<h2>Kassenbuch – ${esc(title())}</h2><p>${cur!=="all"&&acc(cur).iban?esc([acc(cur).bank,acc(cur).iban].filter(Boolean).join(" · "))+"<br>":""}${periodName()}</p>
 <table><thead><tr><th>Nr.</th><th>Datum</th><th>Beleg</th><th>Buchungstext</th><th>Kategorie</th><th>Soll</th><th>Haben</th><th class="n">Einnahme</th><th class="n">Ausgabe</th><th class="n">Bestand</th></tr></thead><tbody>
 <tr><td colspan="9">Anfangsbestand</td><td class="n">${eur(F.start)}</td></tr>
-${F.period.map(t=>`<tr><td>${t.nr}</td><td class="nw">${dDE(t.date)}</td><td class="nw">${esc(t.beleg)}</td><td class="lt">${cur==="all"?esc(acc(t.acc).name)+": ":""}${esc((t.longtext||"").trim()||t.buchtext||t.text)}${t.kind?"<br><small>"+esc(t.kind)+(t.iban?" · "+esc(t.iban):"")+"</small>":""}</td><td>${[t.cat,t.sub,(t.tags||[]).map(g=>"#"+g).join(" ")].filter(Boolean).map(esc).join("<br>")}</td><td>${esc(konten(t).soll)}</td><td>${esc(konten(t).haben)}</td><td class="n">${t.amount>=0?eur(t.amount):""}</td><td class="n">${t.amount<0?eur(-t.amount):""}</td><td class="n">${eur(t.bal)}</td></tr>`).join("")}
+${F.period.map(t=>`<tr><td>${t.nr}</td><td class="nw">${dDE(t.date)}</td><td class="nw">${esc(t.beleg)}</td><td class="lt">${cur==="all"?esc(acc(t.acc).name)+": ":""}${esc((t.longtext||"").trim()||t.buchtext||t.text)}</td><td>${[t.cat,t.sub,(t.tags||[]).map(g=>"#"+g).join(" ")].filter(Boolean).map(esc).join("<br>")}</td><td>${esc(konten(t).soll)}</td><td>${esc(konten(t).haben)}</td><td class="n">${t.amount>=0?eur(t.amount):""}</td><td class="n">${t.amount<0?eur(-t.amount):""}</td><td class="n">${eur(t.bal)}</td></tr>`).join("")}
 <tr><th colspan="7">Summe / Endbestand</th><th class="n">${eur(F.inc)}</th><th class="n">${eur(Math.abs(F.out))}</th><th class="n">${eur(F.end)}</th></tr></tbody></table>
 <p style="margin-top:40px">Datum, Unterschrift: ______________________</p></html>`;
  saveFile(`Kassenbuch_${slug()}.html`,html,"text/html");
