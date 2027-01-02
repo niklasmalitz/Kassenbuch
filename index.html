@@ -71,14 +71,14 @@ label.sug{flex-direction:row;gap:8px;align-items:flex-start;padding:8px 0;border
 .tx>summary>.nrl{grid-column:1/-1;display:flex;margin-top:-4px;flex-wrap:wrap;align-items:center;gap:2px 5px;white-space:normal;font-size:.76rem;color:var(--mut)}
 .nrl .bm{margin:0;padding:0 3px}.nrl .okm{margin:0}.nrl .num{white-space:nowrap;border-radius:4px}.nrl .num.gap{background:#f5d76e;color:#222;padding:0 4px}.nrl .num.bad{background:#b3261e;color:#fff;padding:0 4px}
 .srow{display:flex;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line)}.srow>div{flex:1;min-width:0}.srow[draggable]{cursor:grab}
-.srow b,.srow .mut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mv{display:flex;gap:4px}.mv button{min-width:40px;padding:8px 0}.day button{font-size:.75rem;padding:2px 8px}
+.srow b,.srow .mut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.srow .mut{white-space:normal}.mv{display:flex;gap:4px}.mv button{min-width:40px;padding:8px 0}.day button{font-size:.75rem;padding:2px 8px}
 .srow.bad{background:#f6d3d3}.srow.gap{background:#fdf0c4}@media(prefers-color-scheme:dark){.srow.bad{background:#4a2323}.srow.gap{background:#453a14}}
 .abl{display:flex;gap:8px;padding:5px 0;overflow-wrap:anywhere}h1 .mut{display:block;font-weight:400;font-size:.72rem}#undo{white-space:nowrap;font-size:.82rem}.denom{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}.denom label{flex-direction:row;align-items:center;justify-content:space-between;color:var(--ink);font-size:.9rem}.denom input{width:5em;text-align:right}
 </style>
 </head>
 <body>
 <main>
-<header><h1>Kassenbuch <span class="mut">Version 37 · 01.01.2027</span></h1>
+<header><h1>Kassenbuch <span class="mut">Version 38 · 02.01.2027</span></h1>
 <button id="undo" hidden style="margin-left:auto;margin-right:6px"></button><details class="menu"><summary class="btn" aria-label="Menü">☰ Menü</summary><div>
 <button id="bHelp">ⓘ Erklärungen</button><button id="bAcc">+ Konto</button><button id="bMaster">Stammdaten</button><button id="bBook">Altes Kassenbuch importieren</button><button id="bPlan">Kontenplan laden</button><button id="bBackup">Sicherung speichern</button><button id="bRestore">Sicherung laden</button>
 </div></details>
@@ -546,6 +546,11 @@ function moveBlock(date,from,to){
  [...l].reverse().flat().forEach((t,i)=>t.ord=i);
  save();say("");content();
 }
+function swapPair(date,i){
+ const l=dayBlocks(date);if(!l[i]||l[i].length<2||fixedBlock(l[i]))return;
+ l[i].reverse();[...l].reverse().flat().forEach((t,n)=>t.ord=n);
+ save();say("");content();
+}
 function drawSort(el,F){
  const dates=[...new Set(F.period.map(t=>t.date))].sort().reverse(),months=new Set();let h="",days=0;
  for(const d of dates){const l=dayBlocks(d);if(l.length<2||l.flat().some(isLocked))continue;days++;months.add(d.slice(0,7));
@@ -553,10 +558,11 @@ function drawSort(el,F){
   h+=`<div class="day"><span>${dayName(d)}</span>${own&&!ok?`<button type="button" data-reset="${d}">Standard wiederherstellen</button>`:""}</div>`+l.map((b,i)=>{const fix=fixedBlock(b);
    const can=j=>!fix&&l[j]&&!fixedBlock(l[j]);
    return`<div class="srow${statusClass(b[0])}" data-d="${d}" data-i="${i}" ${fix?"":`draggable="true"`}><div>${[...b].reverse().map(t=>`<div><b>${esc(headline(t))}</b><span class="mut">${esc(acc(t.acc).name)} · ${eur(t.amount)}${t.beleg?" · Nr. "+esc(t.beleg):""}${t.ok?" · ✓ geprüft":""}</span></div>`).join("")}</div>
-   <span class="mv"><button type="button" data-mv="-1" ${can(i-1)?"":"disabled"} aria-label="nach oben">▲</button><button type="button" data-mv="1" ${can(i+1)?"":"disabled"} aria-label="nach unten">▼</button></span></div>`}).join("")}
+   <span class="mv">${b.length>1?`<button type="button" data-swap ${fix?"disabled":""} aria-label="Reihenfolge im Paar tauschen">⇅</button>`:""}<button type="button" data-mv="-1" ${can(i-1)?"":"disabled"} aria-label="nach oben">▲</button><button type="button" data-mv="1" ${can(i+1)?"":"disabled"} aria-label="nach unten">▼</button></span></div>`}).join("")}
  const changed=[...months].filter(m=>nrChanges(m).length).sort(),n=changed.reduce((s,m)=>s+nrChanges(m).length,0);
- el.innerHTML=`<p class="mut">Sortieren mit ▲▼, am PC auch durch Ziehen. Angezeigt werden nur Tage mit mehreren Buchungen.</p>${n?`<div class="warn">${n} Nummern passen nicht zur Reihenfolge. <button type="button" id="sortnr">Nummern prüfen</button></div>`:""}${days?`<div class="list">${h}</div>`:`<p class="mut">Im Zeitraum gibt es keinen Tag mit mehreren offenen Buchungen.</p>`}`;
+ el.innerHTML=`<p class="mut">Sortieren mit ▲▼, am PC auch durch Ziehen. ⇅ tauscht die beiden Buchungen einer Umbuchung; Standard ist Abgang vor Zugang. Angezeigt werden nur Tage mit mehreren Buchungen.</p>${n?`<div class="warn">${n} Nummern passen nicht zur Reihenfolge. <button type="button" id="sortnr">Nummern prüfen</button></div>`:""}${days?`<div class="list">${h}</div>`:`<p class="mut">Im Zeitraum gibt es keinen Tag mit mehreren offenen Buchungen.</p>`}`;
  el.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{const r=b.closest(".srow"),i=+r.dataset.i;moveBlock(r.dataset.d,i,i+ +b.dataset.mv)});
+ el.querySelectorAll("[data-swap]").forEach(b=>b.onclick=()=>{const r=b.closest(".srow");swapPair(r.dataset.d,+r.dataset.i)});
  el.querySelectorAll("[data-reset]").forEach(b=>b.onclick=()=>{for(const t of db.tx)if(t.date===b.dataset.reset)delete t.ord;save();say("Reihenfolge des Tages zurückgesetzt.");content()});
  let drag=null;
  el.querySelectorAll(".srow").forEach(r=>{
@@ -941,7 +947,9 @@ function monthOrder(month){
  const l=db.tx.filter(t=>t.date.startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date)||accRank(a.acc)-accRank(b.acc)||(a.seq||0)-(b.seq||0));
  const out=[],done=new Set();
  const partner=t=>l.find(x=>!done.has(x.id)&&x.date===t.date&&x.acc!==t.acc&&x.amount===-t.amount&&(x.id===t.link||(x.cat==="Umbuchung"&&t.cat==="Umbuchung")));
- for(const t of l){if(done.has(t.id))continue;out.push(t);done.add(t.id);const p=partner(t);if(p){out.push(p);done.add(p.id)}}
+ for(const t of l){if(done.has(t.id))continue;out.push(t);done.add(t.id);const p=partner(t);if(p){done.add(p.id);
+   /* Abgang vor Zugang; abgeschlossene Monate behalten ihre Nummern */
+   if(!isLocked(t)&&p.amount<t.amount)out.splice(out.length-1,0,p);else out.push(p)}}
  /* selbst sortierte Tage; später dazugekommene Buchungen stehen hinten */
  if(out.some(t=>t.ord!=null))out.sort((a,b)=>a.date.localeCompare(b.date)||(a.ord??1e9)-(b.ord??1e9));
  return out;
